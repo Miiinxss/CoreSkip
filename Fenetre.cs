@@ -75,6 +75,7 @@ class MainWindow
     readonly DispatcherTimer toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
     readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
     readonly TestPage testPage;
+    readonly JournalPage journalPage;
     List<AppEntry> apps = new List<AppEntry>();
     bool quitting, scanned, syncing;
 
@@ -105,7 +106,7 @@ class MainWindow
         Win.Closing += OnClosing;
 
         // Navigation et recherche
-        foreach (string n in new[] { "NavApps", "NavWindows", "NavTest", "NavSettings" })
+        foreach (string n in new[] { "NavApps", "NavWindows", "NavTest", "NavJournal", "NavSettings" })
             Get<RadioButton>(n).Checked += delegate { Get<TextBox>("Search").Text = ""; Fill(); Get<ScrollViewer>("PageApps").ScrollToTop(); SlideIn(); };
         TextBox search = Get<TextBox>("Search");
         search.TextChanged += delegate
@@ -149,6 +150,9 @@ class MainWindow
         // Reglages
         BuildThreads();
         testPage = new TestPage(Win);
+        journalPage = new JournalPage(Win);
+        GuardHistory.Load();
+        Get<RadioButton>("NavJournal").Checked += delegate { journalPage.Refresh(); };
         if (!trial && testPage.ShowInterrupted()) Get<RadioButton>("NavTest").IsChecked = true;
         CheckBox guard = Get<CheckBox>("SwGuard"), startup = Get<CheckBox>("SwStartup");
         guard.IsChecked = Config.Guard;
@@ -172,7 +176,12 @@ class MainWindow
         };
 
         toastTimer.Tick += delegate { toastTimer.Stop(); FadeToast(0); };
-        tick.Tick += delegate { UpdateState(); };
+        tick.Tick += delegate
+        {
+            UpdateState();
+            if (!trial) GuardHistory.Track(Config.Guard, string.Join(",", Config.Excluded));
+            if (Win.IsVisible && Get<RadioButton>("NavJournal").IsChecked == true) journalPage.Tick();
+        };
 
         if (!trial)
         {
@@ -304,19 +313,21 @@ class MainWindow
     void Fill()
     {
         bool settings = Get<RadioButton>("NavSettings").IsChecked == true, windows = Get<RadioButton>("NavWindows").IsChecked == true;
-        bool testing = Get<RadioButton>("NavTest").IsChecked == true;
+        bool testing = Get<RadioButton>("NavTest").IsChecked == true, journal = Get<RadioButton>("NavJournal").IsChecked == true;
         string q = Get<TextBox>("Search").Text.Trim();
         bool searching = q != "";
-        Get<DockPanel>("SearchRow").Visibility = settings || testing ? Visibility.Collapsed : Visibility.Visible;
+        Get<DockPanel>("SearchRow").Visibility = settings || testing || journal ? Visibility.Collapsed : Visibility.Visible;
         Get<Button>("BtnAdd").Visibility = windows ? Visibility.Collapsed : Visibility.Visible;
         Get<TextBlock>("HeadWindows").Visibility = searching ? Visibility.Visible : Visibility.Collapsed; // sinon repete le titre de la page
-        Get<TextBlock>("PageTitle").Text = settings ? "Réglages" : testing ? "Test des cœurs" : windows ? "Outils Windows" : "Mes applications";
+        Get<TextBlock>("PageTitle").Text = settings ? "Réglages" : testing ? "Test des cœurs" : journal ? "Plantages" : windows ? "Outils Windows" : "Mes applications";
         Get<TextBlock>("PageNote").Text = settings ? "Choisis les threads à éviter et ce qui est protégé."
             : testing ? "Chaque thread refait des calculs dont le résultat est connu, même sur les cœurs bloqués."
+            : journal ? "Les applis que Windows a vues planter ces 30 derniers jours, et pourquoi."
             : windows ? "Les applications fournies avec Windows." : "Elles se lancent sans utiliser les threads bloqués.";
         Get<ScrollViewer>("PageSettings").Visibility = settings && !searching ? Visibility.Visible : Visibility.Collapsed;
         Get<ScrollViewer>("PageTest").Visibility = testing && !searching ? Visibility.Visible : Visibility.Collapsed;
-        Get<ScrollViewer>("PageApps").Visibility = (settings || testing) && !searching ? Visibility.Collapsed : Visibility.Visible;
+        Get<ScrollViewer>("PageJournal").Visibility = journal && !searching ? Visibility.Visible : Visibility.Collapsed;
+        Get<ScrollViewer>("PageApps").Visibility = (settings || testing || journal) && !searching ? Visibility.Collapsed : Visibility.Visible;
 
         List<Tile> on = new List<Tile>(), mine = new List<Tile>(), tools = new List<Tile>();
         foreach (AppEntry a in apps.OrderBy(x => fresh.Contains(x.Target) ? 0 : 1))
@@ -526,6 +537,7 @@ class MainWindow
             return;
         }
         testPage.Stop();
+        if (!trial) GuardHistory.Save();
         if (tray != null) tray.Dispose();
         Application.Current.Shutdown();
     }

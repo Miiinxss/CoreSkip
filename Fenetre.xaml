@@ -257,6 +257,7 @@
           <RadioButton x:Name="NavApps" GroupName="nav" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="Mes applications" IsChecked="True"/>
           <RadioButton x:Name="NavWindows" GroupName="nav" Style="{StaticResource Nav}" Tag="&#xE90F;" Content="Outils Windows"/>
           <RadioButton x:Name="NavTest" GroupName="nav" Style="{StaticResource Nav}" Tag="&#xE9D9;" Content="Test des cœurs"/>
+          <RadioButton x:Name="NavJournal" GroupName="nav" Style="{StaticResource Nav}" Tag="&#xE7BA;" Content="Plantages"/>
           <RadioButton x:Name="NavSettings" GroupName="nav" Style="{StaticResource Nav}" Tag="&#xE713;" Content="Réglages"/>
         </StackPanel>
       </DockPanel>
@@ -347,6 +348,23 @@
                 <Grid x:Name="DetailGrid"/>
               </StackPanel>
             </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer x:Name="PageJournal" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
+          <StackPanel Margin="32,0,20,24">
+            <Border Style="{StaticResource Panel}">
+              <StackPanel>
+                <TextBlock x:Name="CrashStatus" TextWrapping="Wrap" Text="Lecture du journal de Windows…"/>
+                <UniformGrid Rows="1" Margin="0,16,0,0">
+                  <StackPanel><TextBlock x:Name="CrashCount" Style="{StaticResource Figure}" Text="–"/><TextBlock Style="{StaticResource Note}" Text="plantages"/></StackPanel>
+                  <StackPanel><TextBlock x:Name="CrashApps" Style="{StaticResource Figure}" Text="–"/><TextBlock Style="{StaticResource Note}" Text="programmes touchés"/></StackPanel>
+                  <StackPanel><TextBlock x:Name="CrashGuarded" Style="{StaticResource Figure}" Text="–"/><TextBlock Style="{StaticResource Note}" Text="avec protection"/></StackPanel>
+                  <StackPanel><TextBlock x:Name="CrashSince" Style="{StaticResource Figure}" Text="–"/><TextBlock Style="{StaticResource Note}" Text="début du journal"/></StackPanel>
+                </UniformGrid>
+              </StackPanel>
+            </Border>
+            <StackPanel x:Name="CrashList"/>
           </StackPanel>
         </ScrollViewer>
 
