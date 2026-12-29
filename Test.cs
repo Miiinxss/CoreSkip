@@ -264,7 +264,7 @@ class CoreTest
     [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
 
     // Note ecrite avant chaque coeur : si le PC s'eteint pendant le test, on sait lequel etait teste.
-    static readonly string Marker = Path.Combine(Path.GetTempPath(), "LanceurSansCoeur6-test.txt");
+    static readonly string Marker = Path.Combine(Path.GetTempPath(), "CoreSkip-test.txt");
 
     public readonly List<CoreResult> Results;
     public readonly double Seconds;

@@ -12,7 +12,7 @@ using System.Text;
 // par n'importe quel programme, qui deviendrait alors administrateur sans rien demander.
 static class AdminStart
 {
-    const string TaskName = "LanceurSansCoeur6";
+    const string TaskName = "CoreSkip";
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), TaskName);
     public static readonly string Copy = Path.Combine(Folder, TaskName + ".exe");
     static readonly string XmlFile = Path.Combine(Folder, "tache.xml"); // present = option active
@@ -112,7 +112,7 @@ static class AdminStart
     {
         return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
             + "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n"
-            + "  <RegistrationInfo><Description>Ouvre Lanceur sans coeur 6 en administrateur a l'ouverture de la session.</Description></RegistrationInfo>\r\n"
+            + "  <RegistrationInfo><Description>Ouvre CoreSkip en administrateur a l'ouverture de la session.</Description></RegistrationInfo>\r\n"
             + "  <Triggers><LogonTrigger><UserId>" + sid + "</UserId></LogonTrigger></Triggers>\r\n"
             + "  <Principals><Principal id=\"Author\"><UserId>" + sid + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n"
             + "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"

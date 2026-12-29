@@ -13,8 +13,8 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Lanceur sans coeur 6")]
-[assembly: AssemblyVersion("2.4.0.0")]
+[assembly: AssemblyTitle("CoreSkip")]
+[assembly: AssemblyVersion("2.5.0.0")]
 
 // ---------------------------------------------------------------- Reglages
 static class Config

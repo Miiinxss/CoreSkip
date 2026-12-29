@@ -61,7 +61,7 @@ static class CpuLoad
 
 class MainWindow
 {
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "LanceurSansCoeur6";
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "CoreSkip";
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
 
@@ -176,6 +176,8 @@ class MainWindow
         };
         if (!trial)
         {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey, true))
+                if (k != null && k.GetValue(Program.OldName) != null) { k.DeleteValue(Program.OldName, false); SetStartup(true); } // ancien nom de l'appli
             using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey))
                 startup.IsChecked = k != null && k.GetValue(RunName) != null;
             if (startup.IsChecked == true) SetStartup(true); // remet le bon chemin si le dossier a ete deplace
@@ -216,7 +218,7 @@ class MainWindow
             Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Ouvrir", null, delegate { Show(); });
             menu.Items.Add("Quitter (arrête la protection)", null, delegate { quitting = true; Win.Close(); });
-            tray = new Forms.NotifyIcon { Icon = exeIcon, Text = "Lanceur sans cœur 6", ContextMenuStrip = menu, Visible = true };
+            tray = new Forms.NotifyIcon { Icon = exeIcon, Text = "CoreSkip", ContextMenuStrip = menu, Visible = true };
             tray.DoubleClick += delegate { Show(); };
         }
 
@@ -654,20 +656,22 @@ static class Program
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string s);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern bool ChangeWindowMessageFilterEx(IntPtr h, int msg, int action, IntPtr info);
-    public static readonly int ShowMessage = RegisterWindowMessage("LanceurSansCoeur6_Show");
+    public static readonly int ShowMessage = RegisterWindowMessage("CoreSkip_Show");
     public static readonly string ExePath = Assembly.GetExecutingAssembly().Location;
     // Le fichier ouvert par l'utilisateur, meme quand c'est la copie de Program Files qui tourne.
     public static string HomeExe
     {
-        get { string f = Path.Combine(Config.Dir, "LanceurSansCoeur6.exe"); return File.Exists(f) ? f : ExePath; }
+        get { string f = Path.Combine(Config.Dir, "CoreSkip.exe"); return File.Exists(f) ? f : ExePath; }
     }
-    const string Title = "Lanceur sans cœur 6";
+    public const string OldName = "LanceurSansCoeur6"; // nom de l'appli jusqu'a la version 2.4
+    static bool OldNameRunning { get { return Process.GetProcessesByName(OldName).Length > 0; } }
+    const string Title = "CoreSkip";
     static Mutex instance;
 
     static bool TakeInstance()
     {
         bool created;
-        try { instance = new Mutex(true, "LanceurSansCoeur6", out created); }
+        try { instance = new Mutex(true, "CoreSkip", out created); }
         catch (UnauthorizedAccessException) { return false; } // une instance administrateur tourne deja
         if (!created) ReleaseInstance();
         return created;
@@ -687,12 +691,13 @@ static class Program
     static IEnumerable<Process> OtherInstances()
     {
         int self = Process.GetCurrentProcess().Id;
-        return Process.GetProcessesByName("LanceurSansCoeur6").Where(p => p.Id != self);
+        return Process.GetProcessesByName("CoreSkip").Concat(Process.GetProcessesByName(OldName)).Where(p => p.Id != self);
     }
 
     // Demarree avant la derniere mise a jour du fichier = ancienne version.
     static bool OldVersionRunning()
     {
+        if (OldNameRunning) return true;
         if (AdminStart.CopyOutdated && OtherInstances().Any()) return true;
         DateTime built = File.GetLastWriteTime(ExePath);
         foreach (Process p in OtherInstances())
@@ -733,10 +738,10 @@ static class Program
                     catch (InvalidOperationException) { }
                     catch (Win32Exception) { }
 
-        if (!trial && !TakeInstance())
+        if (!trial && (OldNameRunning || !TakeInstance()))
         {
             if (!OldVersionRunning()) PostMessage((IntPtr)0xFFFF, ShowMessage, IntPtr.Zero, IntPtr.Zero); // montre la fenetre deja ouverte
-            else if (MessageBox.Show("Une ancienne version du lanceur est encore ouverte.\n\nLa fermer et ouvrir la nouvelle ? Windows va demander l'autorisation.",
+            else if (MessageBox.Show("Une ancienne version de CoreSkip est encore ouverte.\n\nLa fermer et ouvrir la nouvelle ? Windows va demander l'autorisation.",
                 Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) RestartAsAdmin();
             return;
         }

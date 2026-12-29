@@ -1,4 +1,4 @@
-# Lanceur sans cœur 6
+# CoreSkip
 
 Un lanceur pour Windows qui empêche tes applications d'utiliser un cœur de processeur que tu soupçonnes d'être défaillant.
 
@@ -8,7 +8,7 @@ Un lanceur pour Windows qui empêche tes applications d'utiliser un cœur de pro
 
 Quand un seul cœur du processeur est instable, les applications qui passent dessus peuvent planter au hasard. Ce lanceur leur interdit ce cœur et les laisse tourner sur tous les autres, en attendant une vraie réparation.
 
-Il a été créé pour un processeur à 8 cœurs et 16 threads dont le cœur 6 (threads 12 et 13) était suspect, d'où son nom. Il s'adapte à chaque processeur, et rien n'est bloqué tant que tu n'as pas choisi.
+Il a été créé pour un PC dont le cœur 6 était suspect, et s'appelait « Lanceur sans cœur 6 » jusqu'à la version 2.4. Il s'adapte à chaque processeur, et rien n'est bloqué tant que tu n'as pas choisi.
 
 ## Ce qu'il fait
 
@@ -51,7 +51,7 @@ Il faut Windows 64 bits avec .NET Framework 4.6 ou plus récent, déjà présent
    powershell -ExecutionPolicy Bypass -File .\compiler.ps1
    ```
 
-3. Ouvre `LanceurSansCoeur6.exe`.
+3. Ouvre `CoreSkip.exe`.
 4. Lance le test des cœurs pour trouver le cœur en erreur, ou choisis toi-même les threads à bloquer dans Réglages.
 
 Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
@@ -62,6 +62,7 @@ Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
 - Sans le mode administrateur, les programmes ouverts en administrateur ne sont pas protégés. Certains programmes de Windows ne peuvent pas l'être. La liste est dans Réglages.
 - Une application ouverte hors du lanceur peut toucher le cœur bloqué pendant une seconde environ.
 - Windows n'indique pas sur quel cœur une appli a planté. La page Plantages donne des indices, pas une preuve. Elle ne connaît la protection que depuis la version 2.3, et ne sait pas si une appli ouverte en administrateur était vraiment protégée.
+- Les processeurs ARM (Snapdragon) ne sont pas prévus.
 - Au-delà de 64 threads, seul le groupe de threads du lanceur est géré.
 - « Démarrer en administrateur » place une copie du programme dans Program Files et crée une tâche planifiée. Désactiver l'option retire les deux.
 - Un test sans erreur ne prouve pas que le processeur est sain. Des plantages peuvent aussi venir de la mémoire, d'un pilote ou de l'application.
@@ -79,6 +80,6 @@ Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
 | `PageJournal.cs` | Lecture des plantages et page Plantages |
 | `Processeur.cs` | Détection des cœurs |
 | `Demarrage.cs` | Démarrage en administrateur |
-| `compiler.ps1` | Fabrique `LanceurSansCoeur6.exe` |
+| `compiler.ps1` | Fabrique `CoreSkip.exe` |
 
 Le code a été écrit avec l'aide de Claude, l'IA d'Anthropic.
