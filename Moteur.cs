@@ -14,7 +14,7 @@ using System.Threading;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("CoreSkip")]
-[assembly: AssemblyVersion("2.5.0.0")]
+[assembly: AssemblyVersion("2.6.0.0")]
 
 // ---------------------------------------------------------------- Reglages
 static class Config
@@ -33,12 +33,14 @@ static class Config
     static readonly string FileCategories = Path.Combine(Dir, "categories.txt");
     static readonly string FileFavorites = Path.Combine(Dir, "favoris.txt");
     static readonly string FileRecent = Path.Combine(Dir, "recentes.txt");
+    static readonly string FileRules = Path.Combine(Dir, "regles.txt");
     static readonly string FileKnown = Path.Combine(Dir, "apps-connues.txt");
 
     public static List<int> Excluded = new List<int>(); // rien de bloque tant que l'utilisateur n'a pas choisi
     public static bool FirstRun;
     public static bool Guard = true;
     public static List<string> Manual = new List<string>();
+    public static volatile List<AppRule> Rules = new List<AppRule>(); // jamais modifiee sur place : lue par la protection
     public static List<string> Favorites = new List<string>(), Recent = new List<string>();
     public static Dictionary<string, Category> Moved = new Dictionary<string, Category>(); // choix faits au clic droit
     public static HashSet<string> Known; // null au tout premier lancement
@@ -59,6 +61,7 @@ static class Config
         }
         if (!sameCpu) Excluded = new List<int>(); // dossier copie sur un autre PC : ces threads n'ont plus de sens
         Manual = ReadLines(FileManual).ToList();
+        Rules = sameCpu ? ReadLines(FileRules).Select(l => AppRule.Load(l)).Where(x => x != null).ToList() : new List<AppRule>();
         Favorites = ReadLines(FileFavorites).ToList();
         Recent = ReadLines(FileRecent).ToList();
         foreach (string line in ReadLines(FileCategories))
@@ -83,6 +86,7 @@ static class Config
             File.WriteAllLines(FileSettings, new[] {
                 "threads_exclus=" + string.Join(",", Excluded), "protection_globale=" + (Guard ? "1" : "0"), "processeur=" + Cpu.Name });
             File.WriteAllLines(FileManual, Manual);
+            File.WriteAllLines(FileRules, Rules.Select(x => x.Save()));
             File.WriteAllLines(FileFavorites, Favorites);
             File.WriteAllLines(FileRecent, Recent);
             File.WriteAllLines(FileCategories, Moved.Select(m => m.Value + "\t" + m.Key));
@@ -123,6 +127,36 @@ static class Affinity
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetProcessAffinityMask(IntPtr h, UIntPtr mask);
     [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h, out long create, out long exit, out long kernel, out long user);
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
+
+    class Seen { public long Created; public string Path; }
+    static readonly Dictionary<int, Seen> paths = new Dictionary<int, Seen>();
+
+    // Chemin du programme, garde en memoire tant qu'il tourne. isNew = premiere fois qu'on le voit.
+    static string PathOf(IntPtr h, int pid, out bool isNew)
+    {
+        long c, x, k, u;
+        GetProcessTimes(h, out c, out x, out k, out u);
+        Seen s;
+        isNew = !paths.TryGetValue(pid, out s) || s.Created != c;
+        if (isNew)
+        {
+            StringBuilder b = new StringBuilder(1024);
+            int n = b.Capacity;
+            paths[pid] = s = new Seen { Created = c, Path = QueryFullProcessImageName(h, 0, b, ref n) ? b.ToString() : "" };
+        }
+        return s.Path;
+    }
+
+    // Programme qu'on ne peut pas regler (anti-triche, administrateur) : on cherche quand meme a quelle appli il est.
+    static AppRule RuleOfRefused(List<AppRule> rules, int pid)
+    {
+        IntPtr h = rules.Count == 0 ? IntPtr.Zero : OpenProcess(PROCESS_QUERY_LIMITED, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try { bool n; return AppRule.Find(rules, PathOf(h, pid, out n)); }
+        finally { CloseHandle(h); }
+    }
+
     class Saved { public long Created; public ulong Mask; }
     static readonly Dictionary<int, Saved> originals = new Dictionary<int, Saved>();
     static readonly object gate = new object();
@@ -153,6 +187,8 @@ static class Affinity
             if (!Config.Guard) return;
             ulong bad = Config.ExcludedMask;
             int ok = 0, self = Process.GetCurrentProcess().Id;
+            List<AppRule> rules = Config.Rules;
+            List<AppRule> applied = new List<AppRule>(), denied = new List<AppRule>();
             List<string> refused = new List<string>();
             HashSet<int> alive = new HashSet<int>();
             foreach (Process p in Process.GetProcesses())
@@ -167,6 +203,8 @@ static class Affinity
                     IntPtr h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED, false, pid);
                     if (h == IntPtr.Zero)
                     {
+                        AppRule missed = RuleOfRefused(rules, pid);
+                        if (missed != null) denied.Add(missed);
                         // Session 0 = services Windows, pas des applications.
                         if (p.SessionId != 0) refused.Add(p.ProcessName);
                         continue;
@@ -177,28 +215,56 @@ static class Affinity
                         if (!GetProcessAffinityMask(h, out cur, out sys)) continue;
                         ulong mask = cur.ToUInt64();
                         if (mask == 0) continue;
-                        if ((mask & bad) == 0) { ok++; continue; }
-                        ulong wanted = mask & ~bad;
-                        if (wanted == 0) wanted = sys.ToUInt64() & ~bad;
+                        ulong free = sys.ToUInt64() & ~bad, wanted = mask & ~bad;
+                        if (wanted == 0) wanted = free;
+                        ulong origin = mask; // a rendre plus tard
+                        AppRule rule = null;
+                        if (rules.Count > 0)
+                        {
+                            bool isNew;
+                            string path = PathOf(h, pid, out isNew);
+                            rule = AppRule.Find(rules, path);
+                            if (rule != null && (rule.Mask & free) == 0) rule = null;
+                            if (rule != null) wanted = rule.Mask & free;
+                            // Un jeu lance par Steam herite des coeurs de Steam : le reglage ne vaut que pour l'appli choisie.
+                            bool inherited = isNew && rules.Any(r => (r.Mask & free) == mask);
+                            if (inherited) origin = sys.ToUInt64();
+                            if (inherited && rule == null) wanted = free;
+                        }
+                        if (mask == wanted)
+                        {
+                            ok++;
+                            if (rule != null) { applied.Add(rule); Remember(h, pid, sys.ToUInt64()); } // coeurs herites de son parent
+                            continue;
+                        }
                         if (!SetProcessAffinityMask(h, new UIntPtr(wanted)))
                         {
+                            if (rule != null) denied.Add(rule);
                             if (p.SessionId != 0) refused.Add(p.ProcessName);
                             continue;
                         }
                         ok++;
-                        long c, x, k, u;
-                        GetProcessTimes(h, out c, out x, out k, out u);
-                        Saved s;
-                        if (!originals.TryGetValue(pid, out s) || s.Created != c)
-                            originals[pid] = new Saved { Created = c, Mask = mask };
+                        if (rule != null) applied.Add(rule);
+                        Remember(h, pid, origin);
                     }
                     finally { CloseHandle(h); }
                 }
             }
             foreach (int dead in originals.Keys.Where(k => !alive.Contains(k)).ToList()) originals.Remove(dead);
+            foreach (int dead in paths.Keys.Where(k => !alive.Contains(k)).ToList()) paths.Remove(dead);
+            foreach (AppRule r in rules) { r.Applied = applied.Count(a => a == r); r.Refused = denied.Count(a => a == r); }
             ProtectedCount = ok;
             Refused = refused.Distinct().OrderBy(n => n).ToList();
         }
+    }
+
+    // Garde les coeurs d'origine, pour pouvoir les rendre.
+    static void Remember(IntPtr h, int pid, ulong mask)
+    {
+        long c, x, k, u;
+        GetProcessTimes(h, out c, out x, out k, out u);
+        Saved s;
+        if (!originals.TryGetValue(pid, out s) || s.Created != c) originals[pid] = new Saved { Created = c, Mask = mask };
     }
 
     public static void Restore()
@@ -224,7 +290,7 @@ enum Category { ToujoursAllumee, MesApplis, OutilWindows }
 
 class AppEntry
 {
-    public string Name, Target, IconPath, Source, Link = "", CoverPath;
+    public string Name, Target, IconPath, Source, Link = "", CoverPath, InstallDir, Arguments = "";
     public bool IsGame { get { return Source == "Steam" || Source == "Epic"; } }
     public Bitmap Icon;
 
@@ -294,14 +360,14 @@ static class Scanner
         {
             string name = item.Name, id = item.Path;
             if (id.StartsWith("http", StringComparison.OrdinalIgnoreCase) || skipName.IsMatch(name)) continue;
-            string link = "";
-            try { link = (item.ExtendedProperty("System.Link.TargetParsingPath") as string) ?? ""; }
+            string link = "", args = "";
+            try { link = (item.ExtendedProperty("System.Link.TargetParsingPath") as string) ?? ""; args = (item.ExtendedProperty("System.Link.Arguments") as string) ?? ""; }
             catch (COMException) { }
             if (skipExt.Any(e => link.EndsWith(e, StringComparison.OrdinalIgnoreCase)
                               || id.EndsWith(e, StringComparison.OrdinalIgnoreCase))) continue;
             string target = "shell:AppsFolder\\" + id;
             Add(d, name, target, target, "Windows");
-            if (d[name].Target == target) d[name].Link = link;
+            if (d[name].Target == target) { d[name].Link = link; d[name].Arguments = args; }
         }
     }
 
@@ -328,7 +394,11 @@ static class Scanner
                 string target = "steam://rungameid/" + id;
                 Add(d, name, target, Path.Combine(root, "steam.exe"), "Steam");
                 AppEntry game;
-                if (d.TryGetValue(name, out game) && game.Target == target) game.CoverPath = SteamCover(root, id);
+                if (d.TryGetValue(name, out game) && game.Target == target) {
+                    game.CoverPath = SteamCover(root, id);
+                    string dir = Regex.Match(text, "\"installdir\"\\s+\"([^\"]+)\"").Groups[1].Value;
+                    if (dir != "") game.InstallDir = Path.Combine(apps, "common", dir);
+                }
             }
         }
     }
@@ -383,8 +453,11 @@ static class Scanner
                 Regex.Unescape(Regex.Match(text, "\"" + k + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").Groups[1].Value);
             string exe = get("LaunchExecutable"), app = get("AppName");
             if (exe == "" || app == "") continue;
-            Add(d, get("DisplayName"), "com.epicgames.launcher://apps/" + app + "?action=launch&silent=true",
+            string target = "com.epicgames.launcher://apps/" + app + "?action=launch&silent=true";
+            Add(d, get("DisplayName"), target,
                 Path.Combine(get("InstallLocation"), exe.Replace('/', '\\')), "Epic");
+            AppEntry game;
+            if (d.TryGetValue(get("DisplayName"), out game) && game.Target == target) game.InstallDir = get("InstallLocation").Replace('/', '\\');
         }
     }
 }

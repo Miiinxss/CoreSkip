@@ -196,6 +196,23 @@
       </ControlTemplate></Setter.Value></Setter>
     </Style>
 
+    <!-- Coeur autorise (vert) ou non pour une appli -->
+    <Style x:Key="CoreKey" TargetType="ToggleButton">
+      <Setter Property="Height" Value="56"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+        <Border x:Name="b" Background="{StaticResource CardHover}" CornerRadius="8">
+          <TextBlock Text="{TemplateBinding Content}" TextAlignment="Center" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#343B40"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Ok}"/><Setter Property="Foreground" Value="#06281D"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Background" Value="#4A201D"/><Setter Property="Foreground" Value="#FFB3AD"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
     <Style TargetType="ScrollBar">
       <Setter Property="Width" Value="10"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
@@ -244,6 +261,7 @@
         <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#62E3B8"/></Trigger>
           <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.7"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.35"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -437,6 +455,8 @@
             <TextBlock x:Name="CpuText" Style="{StaticResource Note}" Margin="0,0,0,2"/>
             <TextBlock Style="{StaticResource Note}" Text="Clique sur un thread pour le bloquer ou le libérer. Pour éviter un cœur, bloque tous ses threads." Margin="0,0,0,12"/>
             <UniformGrid x:Name="ThreadGrid" Columns="4" Margin="0,0,0,16"/>
+            <TextBlock Style="{StaticResource Head}" Text="Réglages par appli"/>
+            <Border Style="{StaticResource Panel}" Margin="0,0,12,28"><StackPanel x:Name="RuleList"/></Border>
             <TextBlock Style="{StaticResource Head}" Text="Protection"/>
             <Border Style="{StaticResource Panel}">
               <StackPanel>
@@ -484,6 +504,27 @@
 
       <Border x:Name="Toast" Grid.Row="1" Background="#ECEEEF" CornerRadius="8" Padding="16,10" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24" Opacity="0" IsHitTestVisible="False">
         <TextBlock x:Name="ToastText" Foreground="#101214" TextWrapping="Wrap"/>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="RuleDialog" Grid.ColumnSpan="2" Background="#D0101214" Visibility="Collapsed" FocusManager.IsFocusScope="True" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Style="{StaticResource Panel}" BorderBrush="{StaticResource Track}" BorderThickness="1" Margin="32" Padding="24" MaxWidth="580" VerticalAlignment="Center">
+        <StackPanel>
+          <TextBlock x:Name="RuleTitle" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,4,0,16" Text="En vert, les cœurs que cette appli peut utiliser. Clique pour changer."/>
+          <UniformGrid x:Name="RuleCores" Margin="0,0,-8,4"/>
+          <TextBlock x:Name="RuleNote" Style="{StaticResource Note}" Margin="0,4,0,20"/>
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button x:Name="BtnRuleCancel" Style="{StaticResource Btn}" Content="Annuler" Margin="0,0,8,0"/>
+              <Button x:Name="BtnRuleSave" Style="{StaticResource Primary}" Content="Enregistrer"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="BtnRuleAll" Style="{StaticResource Btn}" Content="Tous" Margin="0,0,8,0"/>
+              <Button x:Name="BtnRuleBig" Style="{StaticResource Btn}" Content="Performants"/>
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
       </Border>
     </Grid>
   </Grid>

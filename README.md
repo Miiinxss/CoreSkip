@@ -14,6 +14,7 @@ Il a été créé pour un PC dont le cœur 6 était suspect, et s'appelait « La
 
 - **S'adapte au processeur** : nombre de cœurs, un ou deux threads par cœur, cœurs performants et économes des Intel récents.
 - **Protège toutes les applications**, même celles ouvertes sans passer par lui. Il vérifie les programmes chaque seconde.
+- **Règle chaque appli à part** : un clic droit permet de choisir les cœurs qu'elle peut utiliser. Les cœurs bloqués pour toutes les applis le restent.
 - **Trouve tes applications tout seul** : menu Démarrer, Microsoft Store, Steam et Epic Games. Les nouvelles s'ajoutent après leur installation.
 - **Les range** en trois groupes : toujours allumées (Discord, Steam…), applications et jeux, outils Windows. Un clic droit permet de les déplacer. Tu peux aussi avoir des favoris et retrouver les applis récentes. Les jeux Steam ont leur jaquette.
 - **Teste chaque cœur, thread par thread**, avec huit types de calculs dont le résultat est connu. Compte 3 ou 25 minutes environ sur 8 cœurs. S'il trouve un seul cœur en erreur, il propose de le bloquer.
@@ -63,6 +64,7 @@ Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
 - Une application ouverte hors du lanceur peut toucher le cœur bloqué pendant une seconde environ.
 - Windows n'indique pas sur quel cœur une appli a planté. La page Plantages donne des indices, pas une preuve. Elle ne connaît la protection que depuis la version 2.3, et ne sait pas si une appli ouverte en administrateur était vraiment protégée.
 - Les processeurs ARM (Snapdragon) ne sont pas prévus.
+- Un jeu protégé par un anti-triche peut refuser le réglage de ses cœurs. La liste dans Réglages l'indique alors.
 - Au-delà de 64 threads, seul le groupe de threads du lanceur est géré.
 - « Démarrer en administrateur » place une copie du programme dans Program Files et crée une tâche planifiée. Désactiver l'option retire les deux.
 - Un test sans erreur ne prouve pas que le processeur est sain. Des plantages peuvent aussi venir de la mémoire, d'un pilote ou de l'application.
@@ -79,6 +81,7 @@ Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
 | `PageTest.cs` | Page du test des cœurs |
 | `PageJournal.cs` | Lecture des plantages et page Plantages |
 | `Processeur.cs` | Détection des cœurs |
+| `Regles.cs` | Cœurs choisis pour chaque appli |
 | `Demarrage.cs` | Démarrage en administrateur |
 | `compiler.ps1` | Fabrique `CoreSkip.exe` |
 

@@ -79,6 +79,7 @@ class MainWindow
     readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
     readonly TestPage testPage;
     readonly JournalPage journalPage;
+    readonly RulesUi rulesUi;
     List<AppEntry> apps = new List<AppEntry>();
     bool quitting, scanned, syncing;
 
@@ -127,6 +128,7 @@ class MainWindow
         };
         Win.PreviewKeyDown += (s, e) =>
         {
+            if (Get<Grid>("RuleDialog").Visibility == Visibility.Visible) return;
             if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 if (Get<DockPanel>("SearchRow").Visibility != Visibility.Visible) { Get<RadioButton>("NavApps").IsChecked = true; Win.UpdateLayout(); }
@@ -161,6 +163,7 @@ class MainWindow
             Get<TextBlock>("TestStatus").Text = "Aucun cœur n'est bloqué pour l'instant. Lance le test pour trouver un cœur défaillant, ou choisis-le dans Réglages. Ferme tes jeux avant : le PC peut redémarrer.";
         }
         Get<TextBlock>("CpuText").Text = Cpu.Summary;
+        rulesUi = new RulesUi(Win, Toast);
         journalPage = new JournalPage(Win);
         GuardHistory.Load();
         Get<RadioButton>("NavJournal").Checked += delegate { journalPage.Refresh(); };
@@ -408,10 +411,11 @@ class MainWindow
     {
         ImageSource cover;
         covers.TryGetValue(a.Target, out cover);
+        AppRule rule = Config.Rules.FirstOrDefault(x => x.Target == a.Target);
         return new Tile
         {
             App = a, Name = a.Name, Icon = icons[a.Target], Cover = cover, Fav = Config.Favorites.Contains(a.Target),
-            Tip = a.Source == "Windows" ? a.Name : a.Name + " (" + a.Source + ")",
+            Tip = (a.Source == "Windows" ? a.Name : a.Name + " (" + a.Source + ")") + (rule == null ? "" : "\n" + rule.CoresText),
             NewBadge = fresh.Contains(a.Target) ? Visibility.Visible : Visibility.Collapsed
         };
     }
@@ -522,6 +526,7 @@ class MainWindow
         string list = string.Join(", ", Config.Excluded);
         Get<TextBlock>("MeterText").Text = !Config.Guard ? "Active-la dans Réglages." : none ? "Choisis-le dans Réglages, ou lance le test." : (Config.Excluded.Count > 1 ? "Threads " + list + " bloqués" : "Thread " + list + " bloqué")
             + "\n" + Affinity.ProtectedCount + " processus protégés";
+        rulesUi.Tick();
         List<string> refused = Affinity.Refused;
         Get<TextBlock>("RefusedText").Text = !Config.Guard ? "La protection est coupée."
             : none ? "Aucun thread n'est bloqué." : refused.Count == 0 ? "Aucun."
@@ -565,6 +570,7 @@ class MainWindow
         ContextMenu m = new ContextMenu { PlacementTarget = target };
         AddItem(m, "Lancer", () => Launch(a));
         AddItem(m, Config.Favorites.Contains(a.Target) ? "Retirer des favoris" : "Ajouter aux favoris", () => ToggleFavorite(a));
+        AddItem(m, "Choisir les cœurs…", () => rulesUi.Open(a));
         if (a.Category != Category.ToujoursAllumee) AddItem(m, "Déplacer vers Toujours allumées", () => Move(a, Category.ToujoursAllumee));
         if (a.Category != Category.MesApplis) AddItem(m, "Déplacer vers Applications et jeux", () => Move(a, Category.MesApplis));
         if (a.Category != Category.OutilWindows) AddItem(m, "Déplacer vers Outils Windows", () => Move(a, Category.OutilWindows));
