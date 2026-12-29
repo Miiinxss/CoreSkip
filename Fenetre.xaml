@@ -12,6 +12,7 @@
     <SolidColorBrush x:Key="Card" Color="#1B1F22"/>
     <SolidColorBrush x:Key="CardHover" Color="#262B2F"/>
     <SolidColorBrush x:Key="Line" Color="#2A2F33"/>
+    <SolidColorBrush x:Key="Track" Color="#3A4147"/>
     <SolidColorBrush x:Key="Muted" Color="#9AA3A9"/>
     <SolidColorBrush x:Key="Ok" Color="#3DD6A3"/>
     <SolidColorBrush x:Key="Bad" Color="#FF5D52"/>
@@ -181,11 +182,57 @@
       </Button>
     </DataTemplate>
     <ItemsPanelTemplate x:Key="Wrap"><WrapPanel/></ItemsPanelTemplate>
+
+    <!-- Bouton principal d'une page -->
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Foreground" Value="#06281D"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="{StaticResource Ok}" CornerRadius="8" Padding="14,0">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#62E3B8"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.7"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- Bloc de contenu, identique sur toutes les pages -->
+    <Style x:Key="Panel" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource Card}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="20,18"/>
+      <Setter Property="Margin" Value="0,0,12,12"/>
+    </Style>
+
+    <Style x:Key="CoreCard" TargetType="RadioButton">
+      <Setter Property="Background" Value="{StaticResource Card}"/>
+      <Setter Property="Foreground" Value="#ECEEEF"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Margin" Value="-2,-2,10,14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2" CornerRadius="10" Padding="13,11">
+          <ContentPresenter/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#22272B"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource CardHover}"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
     <Style x:Key="Head" TargetType="TextBlock">
       <Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,12"/>
     </Style>
     <Style x:Key="Note" TargetType="TextBlock">
       <Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Figure" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
   </Window.Resources>
 
@@ -203,102 +250,149 @@
             <Ellipse x:Name="StateDot" Width="8" Height="8" Fill="{StaticResource Ok}" Margin="0,0,8,0"/>
             <TextBlock x:Name="StateText" FontSize="13"/>
           </DockPanel>
-          <UniformGrid x:Name="Meter" Rows="2" Margin="4,0,0,0"/>
+          <UniformGrid x:Name="Meter" Margin="4,0,0,0"/>
           <TextBlock x:Name="MeterText" Style="{StaticResource Note}" FontSize="12" Margin="4,8,0,0"/>
         </StackPanel>
         <StackPanel Margin="0,8,0,0">
-          <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="Mes applications" IsChecked="True"/>
-          <RadioButton x:Name="NavWindows" Style="{StaticResource Nav}" Tag="&#xE90F;" Content="Outils Windows"/>
-          <RadioButton x:Name="NavTest" Style="{StaticResource Nav}" Tag="&#xE9D9;" Content="Test des cœurs"/>
-          <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Tag="&#xE713;" Content="Réglages"/>
+          <RadioButton x:Name="NavApps" GroupName="nav" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="Mes applications" IsChecked="True"/>
+          <RadioButton x:Name="NavWindows" GroupName="nav" Style="{StaticResource Nav}" Tag="&#xE90F;" Content="Outils Windows"/>
+          <RadioButton x:Name="NavTest" GroupName="nav" Style="{StaticResource Nav}" Tag="&#xE9D9;" Content="Test des cœurs"/>
+          <RadioButton x:Name="NavSettings" GroupName="nav" Style="{StaticResource Nav}" Tag="&#xE713;" Content="Réglages"/>
         </StackPanel>
       </DockPanel>
     </Border>
 
     <Grid Grid.Column="1">
-      <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/></Grid.RowDefinitions>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
         <Button x:Name="BtnMin" Style="{StaticResource Chrome}" Content="&#xE921;" ToolTip="Réduire"/>
         <Button x:Name="BtnMax" Style="{StaticResource Chrome}" Content="&#xE922;" ToolTip="Agrandir"/>
         <Button x:Name="BtnClose" Style="{StaticResource Chrome}" Content="&#xE8BB;" ToolTip="Fermer"/>
       </StackPanel>
 
-      <DockPanel Grid.Row="1" Margin="32,0,32,24">
-        <Button x:Name="BtnAdd" DockPanel.Dock="Right" Style="{StaticResource Btn}" Height="42" Margin="10,0,0,0" Content="Ajouter une appli"/>
-        <Border Background="{StaticResource Card}" CornerRadius="8" Height="42">
-          <Grid>
-            <TextBlock Text="&#xE721;" FontFamily="{StaticResource Glyphs}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0"/>
-            <TextBlock x:Name="SearchHint" Text="Rechercher, puis Entrée pour lancer" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="42,0,0,0" IsHitTestVisible="False"/>
-            <TextBox x:Name="Search" AutomationProperties.Name="Rechercher" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White" VerticalContentAlignment="Center" Padding="38,0,12,0"/>
-          </Grid>
-        </Border>
-      </DockPanel>
+      <Grid x:Name="Pages" Grid.Row="1">
+        <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
 
-      <ScrollViewer x:Name="PageApps" Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="32,0,20,24">
-          <TextBlock x:Name="Empty" Style="{StaticResource Note}" FontSize="14" Text="Recherche de tes applications…"/>
-          <StackPanel x:Name="SecOn" Margin="0,0,0,20">
-            <TextBlock Style="{StaticResource Head}" Text="Toujours allumées"/>
-            <ItemsControl x:Name="ListOn" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
-          </StackPanel>
-          <StackPanel x:Name="SecMine" Margin="0,0,0,20">
-            <TextBlock Style="{StaticResource Head}" Text="Applications et jeux"/>
-            <ItemsControl x:Name="ListMine" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
-          </StackPanel>
-          <StackPanel x:Name="SecWindows">
-            <TextBlock Style="{StaticResource Head}" Text="Outils Windows"/>
-            <ItemsControl x:Name="ListWindows" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
-          </StackPanel>
+        <StackPanel Margin="32,0,32,20">
+          <TextBlock x:Name="PageTitle" FontSize="26" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+          <TextBlock x:Name="PageNote" Style="{StaticResource Note}" FontSize="14" Margin="0,4,0,0"/>
         </StackPanel>
-      </ScrollViewer>
 
-      <ScrollViewer x:Name="PageTest" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
-        <StackPanel Margin="32,0,22,24">
-          <TextBlock Style="{StaticResource Head}" Text="Test des cœurs" Margin="0,0,0,4"/>
-          <TextBlock Style="{StaticResource Note}" Margin="0,0,10,16" MaxWidth="680" HorizontalAlignment="Left"
-                     Text="Chaque cœur fait des calculs dont le résultat est connu, y compris les cœurs bloqués. Enregistre ton travail et ferme tes jeux avant : un cœur défaillant peut faire redémarrer le PC."/>
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-            <Button x:Name="BtnQuick" Style="{StaticResource Btn}" Content="Test rapide (3 min)" Margin="0,0,10,0"/>
-            <Button x:Name="BtnFull" Style="{StaticResource Btn}" Content="Test approfondi (25 min)"/>
-            <Button x:Name="BtnStop" Style="{StaticResource Btn}" Content="Arrêter le test" Visibility="Collapsed"/>
+        <!-- Seulement sur les pages d'applications -->
+        <DockPanel x:Name="SearchRow" Grid.Row="1" Margin="32,0,32,24">
+          <Button x:Name="BtnAdd" DockPanel.Dock="Right" Style="{StaticResource Btn}" Height="42" Margin="10,0,0,0" Content="Ajouter une appli"/>
+          <Border Background="{StaticResource Card}" CornerRadius="8" Height="42">
+            <Grid>
+              <TextBlock Text="&#xE721;" FontFamily="{StaticResource Glyphs}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+              <TextBlock x:Name="SearchHint" Text="Rechercher, puis Entrée pour lancer" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="42,0,0,0" IsHitTestVisible="False"/>
+              <TextBox x:Name="Search" AutomationProperties.Name="Rechercher" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White" VerticalContentAlignment="Center" Padding="38,0,12,0"/>
+            </Grid>
+          </Border>
+        </DockPanel>
+
+        <ScrollViewer x:Name="PageApps" Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False">
+          <StackPanel Margin="32,0,20,24">
+            <TextBlock x:Name="Empty" Style="{StaticResource Note}" FontSize="14" Text="Recherche de tes applications…"/>
+            <StackPanel x:Name="SecOn" Margin="0,0,0,20">
+              <TextBlock Style="{StaticResource Head}" Text="Toujours allumées"/>
+              <ItemsControl x:Name="ListOn" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
+            </StackPanel>
+            <StackPanel x:Name="SecMine" Margin="0,0,0,20">
+              <TextBlock Style="{StaticResource Head}" Text="Applications et jeux"/>
+              <ItemsControl x:Name="ListMine" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
+            </StackPanel>
+            <StackPanel x:Name="SecWindows">
+              <TextBlock x:Name="HeadWindows" Style="{StaticResource Head}" Text="Outils Windows"/>
+              <ItemsControl x:Name="ListWindows" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
+            </StackPanel>
           </StackPanel>
-          <TextBlock x:Name="TestStatus" TextWrapping="Wrap" Margin="0,0,10,18" MaxWidth="680" HorizontalAlignment="Left" Text="Aucun test lancé."/>
-          <UniformGrid x:Name="CoreGrid" Columns="4"/>
-        </StackPanel>
-      </ScrollViewer>
+        </ScrollViewer>
 
-      <ScrollViewer x:Name="PageSettings" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
-        <StackPanel Margin="32,0,32,24" MaxWidth="680" HorizontalAlignment="Left">
-          <TextBlock Style="{StaticResource Head}" Text="Threads bloqués" Margin="0,0,0,4"/>
-          <TextBlock Style="{StaticResource Note}" Text="Clique sur un thread pour le bloquer ou le libérer. Chaque colonne est un cœur." Margin="0,0,0,14"/>
-          <UniformGrid x:Name="ThreadGrid" Rows="2" Margin="0,0,0,26"/>
-          <DockPanel Margin="0,0,0,22">
-            <CheckBox x:Name="SwGuard" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Protéger toutes les applications"/>
-            <StackPanel Margin="0,0,24,0">
-              <TextBlock Text="Protéger toutes les applications"/>
-              <TextBlock Style="{StaticResource Note}" Text="Même celles que tu ouvres sans passer par le lanceur."/>
-            </StackPanel>
-          </DockPanel>
-          <DockPanel Margin="0,0,0,22">
-            <CheckBox x:Name="SwStartup" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Démarrer avec Windows"/>
-            <StackPanel Margin="0,0,24,0">
-              <TextBlock Text="Démarrer avec Windows"/>
-              <TextBlock Style="{StaticResource Note}" Text="S'ouvre discrètement près de l'horloge."/>
-            </StackPanel>
-          </DockPanel>
-          <DockPanel x:Name="RowAdmin" Margin="0,0,0,22">
-            <Button x:Name="BtnAdmin" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Relancer en admin"/>
-            <StackPanel Margin="0,0,24,0">
-              <TextBlock Text="Mode administrateur"/>
-              <TextBlock Style="{StaticResource Note}" Text="Protège aussi les programmes ouverts en administrateur."/>
-            </StackPanel>
-          </DockPanel>
-          <TextBlock Text="Programmes non protégés"/>
-          <TextBlock x:Name="RefusedText" Style="{StaticResource Note}"/>
-        </StackPanel>
-      </ScrollViewer>
+        <ScrollViewer x:Name="PageTest" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
+          <StackPanel Margin="32,0,20,24">
+            <Border Style="{StaticResource Panel}">
+              <StackPanel>
+                <DockPanel>
+                  <StackPanel x:Name="TestButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="24,0,0,0">
+                    <Button x:Name="BtnQuick" Style="{StaticResource Primary}" Content="Test rapide (3 min)"/>
+                    <Button x:Name="BtnFull" Style="{StaticResource Btn}" Content="Test approfondi (25 min)" Margin="10,0,0,0"/>
+                    <Button x:Name="BtnStop" Style="{StaticResource Btn}" Content="Arrêter le test" Visibility="Collapsed"/>
+                  </StackPanel>
+                  <TextBlock x:Name="TestStatus" TextWrapping="Wrap" VerticalAlignment="Center" MinHeight="36" Text="Enregistre ton travail et ferme tes jeux avant de commencer : un cœur défaillant peut faire redémarrer le PC."/>
+                </DockPanel>
+                <Grid x:Name="TestTrack" Height="6" Margin="0,16,0,0">
+                  <Border Background="{StaticResource Track}" CornerRadius="3"/>
+                  <Border x:Name="TestBar" Background="{StaticResource Ok}" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
+                </Grid>
+                <UniformGrid Rows="1" Margin="0,16,0,0">
+                  <StackPanel><TextBlock x:Name="StatCores" Style="{StaticResource Figure}"/><TextBlock Style="{StaticResource Note}" Text="cœurs testés"/></StackPanel>
+                  <StackPanel><TextBlock x:Name="StatCalcs" Style="{StaticResource Figure}"/><TextBlock Style="{StaticResource Note}" Text="calculs justes"/></StackPanel>
+                  <StackPanel><TextBlock x:Name="StatBad" Style="{StaticResource Figure}"/><TextBlock Style="{StaticResource Note}" Text="cœurs en erreur"/></StackPanel>
+                  <StackPanel><TextBlock x:Name="StatTime" Style="{StaticResource Figure}"/><TextBlock Style="{StaticResource Note}" Text="temps restant"/></StackPanel>
+                </UniformGrid>
+              </StackPanel>
+            </Border>
+            <UniformGrid x:Name="CoreGrid" Columns="4"/>
+            <Border x:Name="DetailPanel" Style="{StaticResource Panel}">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,14">
+                  <Button x:Name="BtnOne" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Tester ce cœur seul (1 min)" VerticalAlignment="Top" Margin="24,0,0,0"/>
+                  <StackPanel>
+                    <TextBlock x:Name="DetailTitle" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="DetailState" Style="{StaticResource Note}" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </DockPanel>
+                <UniformGrid x:Name="PhaseRow" Rows="1" Margin="0,0,-6,16"/>
+                <Grid x:Name="DetailGrid"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
 
-      <Border x:Name="Toast" Grid.Row="2" Background="#ECEEEF" CornerRadius="8" Padding="16,10" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24" Opacity="0" IsHitTestVisible="False">
+        <ScrollViewer x:Name="PageSettings" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
+          <StackPanel Margin="32,0,20,24">
+            <TextBlock Style="{StaticResource Head}" Text="Threads bloqués" Margin="0,0,0,4"/>
+            <TextBlock Style="{StaticResource Note}" Text="Clique sur un thread pour le bloquer ou le libérer." Margin="0,0,0,12"/>
+            <UniformGrid x:Name="ThreadGrid" Columns="4" Margin="0,0,0,16"/>
+            <TextBlock Style="{StaticResource Head}" Text="Protection"/>
+            <Border Style="{StaticResource Panel}">
+              <StackPanel>
+                <DockPanel>
+                  <CheckBox x:Name="SwGuard" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Protéger toutes les applications"/>
+                  <StackPanel Margin="0,0,24,0">
+                    <TextBlock Text="Protéger toutes les applications"/>
+                    <TextBlock Style="{StaticResource Note}" Text="Même celles que tu ouvres sans passer par le lanceur."/>
+                  </StackPanel>
+                </DockPanel>
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
+                <DockPanel>
+                  <CheckBox x:Name="SwStartup" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Démarrer avec Windows"/>
+                  <StackPanel Margin="0,0,24,0">
+                    <TextBlock Text="Démarrer avec Windows"/>
+                    <TextBlock Style="{StaticResource Note}" Text="S'ouvre discrètement près de l'horloge."/>
+                  </StackPanel>
+                </DockPanel>
+                <StackPanel x:Name="RowAdmin">
+                  <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
+                  <DockPanel>
+                    <Button x:Name="BtnAdmin" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Relancer en admin"/>
+                    <StackPanel Margin="0,0,24,0">
+                      <TextBlock Text="Mode administrateur"/>
+                      <TextBlock Style="{StaticResource Note}" Text="Protège aussi les programmes ouverts en administrateur."/>
+                    </StackPanel>
+                  </DockPanel>
+                </StackPanel>
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
+                <TextBlock Text="Programmes non protégés"/>
+                <TextBlock x:Name="RefusedText" Style="{StaticResource Note}" Margin="0,2,0,0"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <Border x:Name="Toast" Grid.Row="1" Background="#ECEEEF" CornerRadius="8" Padding="16,10" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24" Opacity="0" IsHitTestVisible="False">
         <TextBlock x:Name="ToastText" Foreground="#101214" TextWrapping="Wrap"/>
       </Border>
     </Grid>

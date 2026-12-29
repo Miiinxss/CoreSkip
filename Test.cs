@@ -4,21 +4,17 @@ using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Media;
-using System.Windows.Threading;
 
 // Calculs dont le resultat est toujours le meme sur un processeur sain.
 static class Calc
 {
-    public static readonly string[] Names = { "calcul entier", "calcul à virgule", "calcul vectoriel", "chiffrement", "mémoire cache" };
+    public static readonly string[] Names = { "calcul entier", "calcul à virgule", "calcul vectoriel", "chiffrement", "mémoire cache", "grands nombres", "compression", "matrices" };
 
     static ulong Mix(ulong h, ulong v) { h ^= v; h *= 0x9E3779B97F4A7C15UL; return h ^ (h >> 29); }
 
@@ -67,7 +63,7 @@ static class Calc
                     h = Mix(h, BitConverter.ToUInt64(sha.ComputeHash(data), 0));
                 }
         }
-        else
+        else if (kind == 4)
         {
             int[] v = new int[1 << 17]; // 512 Ko : tient dans le cache du coeur
             uint x = 2463534242;
@@ -77,7 +73,54 @@ static class Calc
                 for (int i = 0; i < v.Length; i++) { int j = (i * 40503 + r) & (v.Length - 1); int t = v[i]; v[i] = v[j] + r; v[j] = t; }
             for (int i = 0; i < v.Length; i++) h = Mix(h, (ulong)(uint)v[i]);
         }
+        else if (kind == 5)
+        {
+            BigInteger m = BigInteger.Pow(2, 2203) - 1, x = 3;
+            for (int i = 0; i < 4000; i++) x = (x * x + 7) % m;
+            foreach (byte b in x.ToByteArray()) h = Mix(h, b);
+        }
+        else if (kind == 6)
+        {
+            byte[] data = new byte[1 << 18], back = new byte[1 << 18];
+            uint x = 2463534242;
+            for (int i = 0; i < data.Length; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; data[i] = (byte)(x % 23 + (uint)(i >> 12)); }
+            using (MemoryStream s = new MemoryStream())
+            {
+                using (DeflateStream z = new DeflateStream(s, CompressionMode.Compress, true)) z.Write(data, 0, data.Length);
+                h = Mix(h, (ulong)s.Length);
+                s.Position = 0;
+                using (DeflateStream z = new DeflateStream(s, CompressionMode.Decompress, true))
+                    for (int n = 0, got; n < back.Length && (got = z.Read(back, n, back.Length - n)) > 0; ) n += got;
+            }
+            for (int i = 0; i < back.Length; i += 8) h = Mix(h, BitConverter.ToUInt64(back, i));
+        }
+        else
+        {
+            const int N = 128;
+            double[] a = new double[N * N], b = new double[N * N];
+            for (int i = 0; i < a.Length; i++) { a[i] = (i * 7919 % 1000) / 1000.0; b[i] = (i * 104729 % 1000) / 1000.0; }
+            for (int r = 0; r < 4; r++)
+            {
+                double[] c = new double[N * N];
+                for (int i = 0; i < N; i++)
+                    for (int k = 0; k < N; k++)
+                    {
+                        double v = a[i * N + k] / N;
+                        for (int j = 0; j < N; j++) c[i * N + j] += v * b[k * N + j];
+                    }
+                a = c;
+            }
+            foreach (double v in a) h = Mix(h, Bits(v));
+        }
         return h;
+    }
+
+    // Calcule deux fois : une reference fausse ferait accuser tous les coeurs.
+    public static ulong Reference(int kind)
+    {
+        ulong first = Run(kind);
+        if (Run(kind) != first) throw new InvalidOperationException("un calcul de référence (" + Names[kind] + ") a donné deux résultats différents. C'est déjà un signe d'instabilité.");
+        return first;
     }
 
     static ulong Bits(double d) { return (ulong)BitConverter.DoubleToInt64Bits(d); }
@@ -93,7 +136,15 @@ static class CoreWorker
     [DllImport("kernel32.dll")] static extern int GetCurrentProcessorNumber();
     [DllImport("kernel32.dll")] static extern uint SetErrorMode(uint mode);
 
-    // --coeur masque secondes ref,ref,ref,ref,ref idParent [repos|erreur]
+    // Etapes : 0 = 1er thread seul (frequence maximale), 1 = 2e thread seul, 2 = les deux, 3 = a-coups.
+    static int PhaseAt(double part, int threads)
+    {
+        if (threads == 1) return part < 0.75 ? 0 : 3;
+        return Math.Min(3, (int)(part * 4));
+    }
+
+    // --coeur masque secondes ref,ref,... idParent [repos|erreur]
+    // Ecrit son avancement : "F;etape" et "T;thread;calcul en cours;calcul faux;nombre,nombre,..."
     public static int Work(string[] a)
     {
         SetErrorMode(3); // pas de fenetre Windows si ce programme plante
@@ -109,44 +160,70 @@ static class CoreWorker
             me.PriorityClass = ProcessPriorityClass.BelowNormal; // le PC reste utilisable
         }
 
-        List<int> cpus = Enumerable.Range(0, 64).Where(i => (mask >> i & 1) != 0).ToList();
-        int result = Ok;
+        List<ThreadProgress> all = ThreadProgress.For(mask);
+        bool moved = false;
         Stopwatch clock = Stopwatch.StartNew();
         List<Thread> threads = new List<Thread>();
-        for (int n = 0; n < cpus.Count; n++)
+        for (int n = 0; n < all.Count; n++)
         {
-            int cpu = cpus[n], index = n;
+            ThreadProgress me = all[n];
+            int index = n;
             Thread t = new Thread(() =>
             {
                 Thread.BeginThreadAffinity();
-                SetThreadAffinityMask(GetCurrentThread(), new UIntPtr(1UL << cpu));
+                SetThreadAffinityMask(GetCurrentThread(), new UIntPtr(1UL << me.Cpu));
                 Thread.Sleep(0);
-                for (int i = index; result == Ok && clock.Elapsed.TotalSeconds < seconds; i++)
+                int i = index;
+                while (!moved)
                 {
-                    // 1er tiers : un seul thread (frequence maximale). 2e : les deux. 3e : a-coups.
                     double part = clock.Elapsed.TotalSeconds / seconds;
-                    if (GetCurrentProcessorNumber() != cpu) { result = WrongCore; return; }
-                    if (mode == "repos" || (index > 0 && part < 1 / 3.0)) { Thread.Sleep(20); continue; }
-                    int kind = i % refs.Length;
+                    if (part >= 1) break;
+                    if (GetCurrentProcessorNumber() != me.Cpu) { moved = true; break; }
+                    int phase = PhaseAt(part, all.Count);
+                    if (mode == "repos" || (phase < 2 && phase != index)) { me.Current = -1; Thread.Sleep(20); continue; }
+                    int kind = i++ % refs.Length;
+                    me.Current = kind;
                     ulong got = Calc.Run(kind);
-                    if (mode == "erreur" && clock.Elapsed.TotalSeconds > seconds / 2) got ^= 1; // fausse panne, pour verifier le test
-                    if (got != refs[kind])
-                    {
-                        Console.Out.WriteLine(cpu + ";" + kind);
-                        Console.Out.Flush();
-                        result = WrongResult;
-                        return;
-                    }
-                    if (part > 2 / 3.0) Thread.Sleep(8);
+                    if (mode == "erreur" && index == all.Count - 1 && part > 0.6) got ^= 1; // fausse panne, pour verifier le test
+                    // Un thread en erreur s'arrete, l'autre continue : on sait ainsi lesquels sont touches.
+                    if (got != refs[kind]) { me.Bad = kind; break; }
+                    me.Counts[kind]++;
+                    if (phase == 3) { me.Current = -1; Thread.Sleep(5 + i % 4 * 10); } // pauses variees : montees et descentes de tension
                 }
+                me.Current = -1;
             });
             t.Start();
             threads.Add(t);
         }
-        foreach (Thread t in threads)
-            while (!t.Join(500))
-                if (parent.HasExited) Environment.Exit(Orphan);
-        return result;
+        while (threads.Any(t => t.IsAlive))
+        {
+            Report(PhaseAt(clock.Elapsed.TotalSeconds / seconds, all.Count), all);
+            if (parent.HasExited) Environment.Exit(Orphan);
+            Thread.Sleep(150);
+        }
+        Report(clock.Elapsed.TotalSeconds >= seconds ? 4 : PhaseAt(clock.Elapsed.TotalSeconds / seconds, all.Count), all); // 4 = tout est fait
+        return all.Any(t => t.Bad >= 0) ? WrongResult : moved ? WrongCore : Ok;
+    }
+
+    static void Report(int phase, List<ThreadProgress> all)
+    {
+        Console.Out.WriteLine("F;" + phase);
+        foreach (ThreadProgress t in all) Console.Out.WriteLine("T;" + t.Cpu + ";" + t.Current + ";" + t.Bad + ";" + string.Join(",", t.Counts));
+        Console.Out.Flush();
+    }
+}
+
+// Avancement d'un thread : nombre de calculs justes par type, calcul en cours, calcul faux.
+class ThreadProgress
+{
+    public int Cpu;
+    public volatile int Current = -1, Bad = -1;
+    public long[] Counts = new long[Calc.Names.Length];
+    public long Total { get { return Counts.Sum(); } }
+
+    public static List<ThreadProgress> For(ulong mask)
+    {
+        return Enumerable.Range(0, 64).Where(i => (mask >> i & 1) != 0).Select(i => new ThreadProgress { Cpu = i }).ToList();
     }
 }
 
@@ -158,8 +235,26 @@ class CoreResult
     public ulong Mask;
     public CoreState State;
     public string Detail = "";
-    public string Threads { get { return string.Join(" et ", Enumerable.Range(0, 64).Where(i => (Mask >> i & 1) != 0)); } }
+    public int Phase = -1;
+    public List<ThreadProgress> Progress;
+    public string Threads { get { return string.Join(" et ", Progress.Select(t => t.Cpu)); } }
     public bool Failed { get { return State == CoreState.Erreur || State == CoreState.Plante; } }
+    public long Total { get { return Progress.Sum(t => t.Total); } }
+
+    public CoreResult(int core, ulong mask) { Core = core; Mask = mask; Reset(); }
+    public void Reset() { State = CoreState.Attente; Detail = ""; Phase = -1; Progress = ThreadProgress.For(Mask); }
+
+    public void Read(string line)
+    {
+        string[] s = line.Trim().Split(';');
+        if (s.Length == 2 && s[0] == "F") { Phase = int.Parse(s[1]); return; }
+        if (s.Length != 5 || s[0] != "T") return;
+        ThreadProgress t = Progress.FirstOrDefault(p => p.Cpu == int.Parse(s[1]));
+        if (t == null) return;
+        t.Counts = s[4].Split(',').Select(long.Parse).ToArray();
+        t.Current = int.Parse(s[2]);
+        t.Bad = int.Parse(s[3]);
+    }
 }
 
 // Enchaine les coeurs et rend compte a la page.
@@ -179,7 +274,7 @@ class CoreTest
     public string Mode = "";        // essais internes uniquement
     public DateTime CoreStart;
     public int HardwareErrors;
-    public bool Stopped;
+    public volatile bool Stopped;
     Process current;
     readonly object gate = new object();
 
@@ -192,7 +287,7 @@ class CoreTest
         CpuInfo[] buf = new CpuInfo[size / one];
         if (!GetLogicalProcessorInformation(buf, ref size)) throw new System.ComponentModel.Win32Exception();
         return buf.Where(i => i.Relation == 0).Select(i => i.Mask.ToUInt64()).OrderBy(m => m)
-            .Select((m, n) => new CoreResult { Core = n, Mask = m }).ToList();
+            .Select((m, n) => new CoreResult(n, m)).ToList();
     }
 
     public void Run(Action changed)
@@ -201,8 +296,7 @@ class CoreTest
         DateTime begin = DateTime.Now;
         try
         {
-            ulong[] refs = Enumerable.Range(0, Calc.Names.Length).Select(k => Calc.Run(k)).ToArray();
-            string refText = string.Join(",", refs);
+            string refs = string.Join(",", Enumerable.Range(0, Calc.Names.Length).Select(k => Calc.Reference(k)));
             foreach (CoreResult r in Results)
             {
                 if (Stopped) break;
@@ -210,7 +304,7 @@ class CoreTest
                 CoreStart = DateTime.UtcNow;
                 r.State = CoreState.EnCours;
                 changed();
-                RunCore(r, refText);
+                RunCore(r, refs);
                 changed();
             }
             Thread.Sleep(500);
@@ -229,22 +323,23 @@ class CoreTest
         ProcessStartInfo psi = new ProcessStartInfo(Program.ExePath, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
         Process p = Affinity.StartExempt(psi);
         lock (gate) { current = p; if (Stopped) Kill(p); }
+        p.OutputDataReceived += (s, e) => { if (e.Data != null) r.Read(e.Data); };
+        p.BeginOutputReadLine();
         bool ended = p.WaitForExit((int)((Seconds + 20) * 1000));
-        if (!ended) { Kill(p); p.WaitForExit(5000); }
+        if (!ended) Kill(p);
+        else p.WaitForExit(); // attend aussi les dernieres lignes
         lock (gate) current = null;
-        string output = p.StandardOutput.ReadToEnd().Trim();
         int code = ended ? p.ExitCode : -1;
         Affinity.EndExempt(p.Id);
         p.Dispose();
 
-        if (Stopped) { r.State = CoreState.Attente; return; }
+        if (Stopped) { r.Reset(); return; }
         if (!ended) { r.State = CoreState.Plante; r.Detail = "le calcul s'est bloqué"; }
         else if (code == CoreWorker.Ok) r.State = CoreState.Bon;
         else if (code == CoreWorker.WrongResult)
         {
+            r.Detail = string.Join(" et ", r.Progress.Where(t => t.Bad >= 0).Select(t => "thread " + t.Cpu + " (" + Calc.Names[t.Bad] + ")"));
             r.State = CoreState.Erreur;
-            string[] s = output.Split('\n')[0].Trim().Split(';');
-            r.Detail = s.Length == 2 ? "thread " + s[0] + ", " + Calc.Names[int.Parse(s[1])] : "résultat faux";
         }
         else if (code == CoreWorker.WrongCore) { r.State = CoreState.Invalide; r.Detail = "un autre programme a changé son cœur"; }
         else { r.State = CoreState.Plante; r.Detail = "code 0x" + code.ToString("X8"); }
@@ -306,12 +401,13 @@ class CoreTest
     {
         List<CoreResult> bad = t.Results.Where(r => r.Failed).ToList(), good = t.Results.Where(r => r.State == CoreState.Bon).ToList();
         string names = string.Join(", ", bad.Select(r => r.Core)), s;
-        bool allBlocked = bad.All(r => (r.Mask & ~blocked) == 0);
         if (bad.Count == 0 && good.Count == 0) return t.Stopped ? "Test arrêté." : "Le test n'a pas pu se faire. Ferme les autres outils qui règlent les cœurs, puis recommence.";
         if (bad.Count == 0)
-            s = (t.Stopped ? "Test arrêté : " + good.Count + " cœurs vérifiés, aucune erreur." : "Aucune erreur trouvée.")
-                + " Ça ne prouve pas que tout va bien : une panne peut n'apparaître qu'après longtemps. Essaie le test approfondi.";
-        else if (bad.Count == 1 && allBlocked)
+            s = (t.Stopped ? "Test arrêté : " + good.Count + (good.Count > 1 ? " cœurs vérifiés" : " cœur vérifié") + ", aucune erreur."
+                    : t.Results.Count == 1 ? "Cœur " + good[0].Core + " : aucune erreur trouvée." : "Aucune erreur trouvée.")
+                + " Ça ne prouve pas que tout va bien : une panne peut n'apparaître qu'après longtemps."
+                + (t.Seconds < 180 ? " Essaie le test approfondi." : "");
+        else if (bad.Count == 1 && (bad[0].Mask & ~blocked) == 0)
             s = "Le cœur " + names + " fait des erreurs, et tu le bloques déjà. Remets PBO et Curve Optimizer par défaut dans le BIOS, puis reteste. S'il échoue encore, fais jouer la garantie.";
         else if (bad.Count == 1)
             s = "Le cœur " + names + " fait des erreurs, mais il n'est pas bloqué. Bloque les threads " + bad[0].Threads + " dans Réglages.";
@@ -320,109 +416,5 @@ class CoreTest
         if (t.Results.Any(r => r.State == CoreState.Invalide)) s += " Certains cœurs n'ont pas pu être testés.";
         if (t.HardwareErrors > 0) s += " Windows a aussi noté " + t.HardwareErrors + " erreur(s) matérielle(s) pendant le test.";
         return s;
-    }
-}
-
-// Page "Test des coeurs".
-class TestPage
-{
-    readonly Window win;
-    readonly Dictionary<int, Border> cards = new Dictionary<int, Border>();
-    readonly Dictionary<int, TextBlock> states = new Dictionary<int, TextBlock>();
-    readonly Dictionary<int, Border> bars = new Dictionary<int, Border>();
-    readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-    readonly TextBlock status;
-    readonly Button quick, full, stop;
-    CoreTest test;
-
-    public TestPage(Window w)
-    {
-        win = w;
-        status = (TextBlock)w.FindName("TestStatus");
-        quick = (Button)w.FindName("BtnQuick");
-        full = (Button)w.FindName("BtnFull");
-        stop = (Button)w.FindName("BtnStop");
-        UniformGrid grid = (UniformGrid)w.FindName("CoreGrid");
-        foreach (CoreResult r in CoreTest.AllCores())
-        {
-            Border bar = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Width = 0, Background = Res("Ok") };
-            TextBlock state = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, Height = 36, Margin = new Thickness(0, 10, 0, 8) };
-            StackPanel p = new StackPanel();
-            p.Children.Add(new TextBlock { Text = "Cœur " + r.Core, FontSize = 16, FontWeight = FontWeights.SemiBold });
-            p.Children.Add(new TextBlock { Text = "Threads " + r.Threads, FontSize = 12, Foreground = Res("Muted") });
-            p.Children.Add(state);
-            p.Children.Add(bar);
-            Border card = new Border { Child = p, Background = Res("Card"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 10, 10) };
-            grid.Children.Add(card);
-            cards[r.Core] = card; states[r.Core] = state; bars[r.Core] = bar;
-            Paint(r);
-        }
-        quick.Click += delegate { Start(new CoreTest(20, CoreTest.AllCores())); };
-        full.Click += delegate { Start(new CoreTest(180, CoreTest.AllCores())); };
-        stop.Click += delegate { Stop(); };
-        timer.Tick += delegate { Tick(); };
-    }
-
-    Brush Res(string n) { return (Brush)win.FindResource(n); }
-
-    // Appele au demarrage normal du lanceur : le PC s'est-il eteint pendant un test ?
-    public bool ShowInterrupted()
-    {
-        int core = CoreTest.InterruptedCore();
-        if (core < 0) return false;
-        status.Text = "Le PC s'est arrêté pendant le test du cœur " + core + ". Si tu ne l'as pas éteint toi-même, c'est un signe fort que ce cœur est instable.";
-        return true;
-    }
-
-    public void Start(CoreTest t)
-    {
-        if (test != null) return;
-        test = t;
-        quick.Visibility = full.Visibility = Visibility.Collapsed;
-        stop.Visibility = Visibility.Visible;
-        foreach (CoreResult r in t.Results) Paint(r);
-        status.Text = "Préparation…";
-        timer.Start();
-        new Thread(() =>
-        {
-            string error = null;
-            try { t.Run(() => win.Dispatcher.BeginInvoke((Action)(() => { foreach (CoreResult r in t.Results) Paint(r); }))); }
-            catch (Exception e) { error = "Le test n'a pas pu continuer : " + e.Message; }
-            win.Dispatcher.BeginInvoke((Action)(() => Finish(t, error)));
-        }) { IsBackground = true }.Start();
-    }
-
-    public void Stop() { if (test != null) test.Stop(); }
-
-    void Finish(CoreTest t, string error)
-    {
-        timer.Stop();
-        test = null;
-        foreach (CoreResult r in t.Results) Paint(r);
-        status.Text = error ?? CoreTest.Verdict(t, Config.ExcludedMask);
-        quick.Visibility = full.Visibility = Visibility.Visible;
-        stop.Visibility = Visibility.Collapsed;
-    }
-
-    void Tick()
-    {
-        CoreResult r = test == null ? null : test.Results.FirstOrDefault(x => x.State == CoreState.EnCours);
-        if (r == null) return;
-        double done = Math.Min(1, (DateTime.UtcNow - test.CoreStart).TotalSeconds / test.Seconds);
-        bars[r.Core].Width = done * Math.Max(0, cards[r.Core].ActualWidth - 28);
-        int index = test.Results.IndexOf(r);
-        TimeSpan left = TimeSpan.FromSeconds((test.Results.Count - index - done) * test.Seconds);
-        status.Text = "Cœur " + r.Core + " en cours, encore " + (left.TotalMinutes >= 1 ? (int)left.TotalMinutes + " min " : "") + left.Seconds + " s environ.";
-    }
-
-    void Paint(CoreResult r)
-    {
-        TextBlock s = states[r.Core];
-        bool running = r.State == CoreState.EnCours;
-        s.Text = r.State == CoreState.Attente ? "Pas testé" : running ? "En cours…" : r.State == CoreState.Bon ? "Aucune erreur"
-            : (r.State == CoreState.Erreur ? "Erreur : " : r.State == CoreState.Plante ? "Planté : " : "Non testé : ") + r.Detail;
-        s.Foreground = r.Failed ? Res("Bad") : r.State == CoreState.Bon ? Res("Ok") : running ? Brushes.White : Res("Muted");
-        cards[r.Core].Background = Res(running ? "CardHover" : "Card");
-        if (!running) bars[r.Core].Width = 0;
     }
 }

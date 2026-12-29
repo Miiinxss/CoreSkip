@@ -15,14 +15,16 @@ Il a été créé pour un processeur à 8 cœurs et 16 threads dont le cœur 6 (
 - **Protège toutes les applications**, même celles ouvertes sans passer par lui. Il vérifie les programmes chaque seconde.
 - **Trouve tes applications tout seul** : menu Démarrer, Microsoft Store, Steam et Epic Games. Les nouvelles s'ajoutent après leur installation.
 - **Les range** en trois groupes : toujours allumées (Discord, Steam…), applications et jeux, outils Windows. Un clic droit permet de les déplacer.
-- **Teste chaque cœur** avec des calculs dont le résultat est connu, en 3 ou 25 minutes environ sur 8 cœurs.
+- **Teste chaque cœur, thread par thread**, avec huit types de calculs dont le résultat est connu. Compte 3 ou 25 minutes environ sur 8 cœurs.
 - **Reste discret** près de l'horloge et peut démarrer avec Windows.
 
 ### Test des cœurs
 
-![Le test des cœurs, avec une erreur sur le cœur 2](captures/test-des-coeurs.png)
+Chaque thread est testé seul, puis avec son voisin, puis par à-coups. Chaque case correspond à un type de calcul, et le détail d'un cœur montre lequel a échoué, et sur quel thread. Tu peux aussi tester un seul cœur.
 
-*L'erreur du cœur 2 est simulée pour montrer l'affichage.*
+![Le test des cœurs, avec une erreur sur le thread 5](captures/test-des-coeurs.png)
+
+*L'erreur du thread 5 est simulée pour montrer l'affichage.*
 
 ### Réglages
 
@@ -59,7 +61,8 @@ Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
 |---|---|
 | `Moteur.cs` | Réglages, blocage des threads, recherche et lancement des applications |
 | `Fenetre.cs`, `Fenetre.xaml` | Interface |
-| `Test.cs` | Test des cœurs |
+| `Test.cs` | Calculs et déroulement du test des cœurs |
+| `PageTest.cs` | Page du test des cœurs |
 | `compiler.ps1` | Fabrique `LanceurSansCoeur6.exe` |
 
 Le code a été écrit avec l'aide de Claude, l'IA d'Anthropic.

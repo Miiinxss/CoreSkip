@@ -4,5 +4,5 @@ $net = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
     "/win32icon:$PSScriptRoot\icone.ico" "/resource:$PSScriptRoot\Fenetre.xaml,Fenetre.xaml" "/lib:$net,$net\WPF" `
     /r:Microsoft.CSharp.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Numerics.dll /r:System.Windows.Forms.dll `
     /r:System.Xaml.dll /r:WindowsBase.dll /r:PresentationCore.dll /r:PresentationFramework.dll `
-    "/out:$PSScriptRoot\LanceurSansCoeur6.exe" "$PSScriptRoot\Moteur.cs" "$PSScriptRoot\Fenetre.cs" "$PSScriptRoot\Test.cs"
+    "/out:$PSScriptRoot\LanceurSansCoeur6.exe" "$PSScriptRoot\Moteur.cs" "$PSScriptRoot\Fenetre.cs" "$PSScriptRoot\Test.cs" "$PSScriptRoot\PageTest.cs"
 exit $LASTEXITCODE

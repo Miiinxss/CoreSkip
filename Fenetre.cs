@@ -90,7 +90,7 @@ class MainWindow
         ImageSource logo = Imaging.CreateBitmapSourceFromHIcon(exeIcon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
         Win.Icon = logo;
         Get<Image>("Logo").Source = logo;
-        if (Launcher.IsAdmin) { Win.Title += " (administrateur)"; Get<DockPanel>("RowAdmin").Visibility = Visibility.Collapsed; }
+        if (Launcher.IsAdmin) { Win.Title += " (administrateur)"; Get<StackPanel>("RowAdmin").Visibility = Visibility.Collapsed; }
 
         // Fenetre
         Get<Button>("BtnMin").Click += delegate { Win.WindowState = WindowState.Minimized; };
@@ -106,7 +106,7 @@ class MainWindow
 
         // Navigation et recherche
         foreach (string n in new[] { "NavApps", "NavWindows", "NavTest", "NavSettings" })
-            Get<RadioButton>(n).Checked += delegate { Get<TextBox>("Search").Text = ""; Fill(); Get<ScrollViewer>("PageApps").ScrollToTop(); };
+            Get<RadioButton>(n).Checked += delegate { Get<TextBox>("Search").Text = ""; Fill(); Get<ScrollViewer>("PageApps").ScrollToTop(); SlideIn(); };
         TextBox search = Get<TextBox>("Search");
         search.TextChanged += delegate
         {
@@ -123,7 +123,12 @@ class MainWindow
         };
         Win.PreviewKeyDown += (s, e) =>
         {
-            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { search.Focus(); e.Handled = true; }
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                if (Get<DockPanel>("SearchRow").Visibility != Visibility.Visible) { Get<RadioButton>("NavApps").IsChecked = true; Win.UpdateLayout(); }
+                search.Focus();
+                e.Handled = true;
+            }
         };
 
         // Tuiles
@@ -302,6 +307,13 @@ class MainWindow
         bool testing = Get<RadioButton>("NavTest").IsChecked == true;
         string q = Get<TextBox>("Search").Text.Trim();
         bool searching = q != "";
+        Get<DockPanel>("SearchRow").Visibility = settings || testing ? Visibility.Collapsed : Visibility.Visible;
+        Get<Button>("BtnAdd").Visibility = windows ? Visibility.Collapsed : Visibility.Visible;
+        Get<TextBlock>("HeadWindows").Visibility = searching ? Visibility.Visible : Visibility.Collapsed; // sinon repete le titre de la page
+        Get<TextBlock>("PageTitle").Text = settings ? "Réglages" : testing ? "Test des cœurs" : windows ? "Outils Windows" : "Mes applications";
+        Get<TextBlock>("PageNote").Text = settings ? "Choisis les threads à éviter et ce qui est protégé."
+            : testing ? "Chaque thread refait des calculs dont le résultat est connu, même sur les cœurs bloqués."
+            : windows ? "Les applications fournies avec Windows." : "Elles se lancent sans utiliser les threads bloqués.";
         Get<ScrollViewer>("PageSettings").Visibility = settings && !searching ? Visibility.Visible : Visibility.Collapsed;
         Get<ScrollViewer>("PageTest").Visibility = testing && !searching ? Visibility.Visible : Visibility.Collapsed;
         Get<ScrollViewer>("PageApps").Visibility = (settings || testing) && !searching ? Visibility.Collapsed : Visibility.Visible;
@@ -336,27 +348,52 @@ class MainWindow
         Get<ItemsControl>(list).ItemsSource = tiles;
     }
 
+    // Petite transition au changement de page.
+    void SlideIn()
+    {
+        if (!SystemParameters.ClientAreaAnimation) return;
+        Grid pages = Get<Grid>("Pages");
+        TimeSpan d = TimeSpan.FromMilliseconds(180);
+        pages.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, d));
+        pages.RenderTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, d) { EasingFunction = new QuadraticEase() });
+    }
+
     void BuildThreads()
     {
-        int n = Environment.ProcessorCount, cols = (n + 1) / 2;
+        List<CoreResult> cores = CoreTest.AllCores();
         UniformGrid meter = Get<UniformGrid>("Meter"), grid = Get<UniformGrid>("ThreadGrid");
-        meter.Columns = grid.Columns = cols;
-        // Une colonne par coeur : threads pairs en haut, impairs en bas.
-        foreach (int t in Enumerable.Range(0, n).OrderBy(i => i % 2).ThenBy(i => i))
+        meter.Columns = cores.Count;
+        meter.Rows = cores.Max(c => c.Progress.Count);
+        // Une colonne par coeur, une ligne par thread.
+        for (int row = 0; row < meter.Rows; row++)
+            foreach (CoreResult c in cores)
+            {
+                if (row >= c.Progress.Count) { meter.Children.Add(new Border()); continue; }
+                int t = c.Progress[row].Cpu;
+                Border fill = new Border { Height = 2, VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(3), Tag = t };
+                Border cell = new Border { Height = 26, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(3), Child = fill, Tag = t };
+                meter.Children.Add(cell);
+                meterFill.Add(fill);
+                meterCell.Add(cell);
+            }
+        foreach (CoreResult c in cores)
         {
-            Border fill = new Border { Height = 2, VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(3), Tag = t };
-            Border cell = new Border { Height = 26, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(3), Child = fill, Tag = t };
-            meter.Children.Add(cell);
-            meterFill.Add(fill);
-            meterCell.Add(cell);
-
-            ToggleButton key = new ToggleButton { Style = (Style)Win.FindResource("ThreadKey"), Content = t.ToString(), Tag = t };
-            System.Windows.Automation.AutomationProperties.SetName(key, "Thread " + t);
-            key.IsChecked = Config.Excluded.Contains(t);
-            key.Click += delegate { ApplyThreads(key); };
-            grid.Children.Add(key);
-            threadKeys.Add(key);
+            UniformGrid keys = new UniformGrid { Rows = 1, Margin = new Thickness(0, 10, -6, -6) };
+            foreach (ThreadProgress p in c.Progress)
+            {
+                ToggleButton key = new ToggleButton { Style = (Style)Win.FindResource("ThreadKey"), Content = p.Cpu.ToString(), Tag = p.Cpu };
+                System.Windows.Automation.AutomationProperties.SetName(key, "Thread " + p.Cpu + ", cœur " + c.Core);
+                key.IsChecked = Config.Excluded.Contains(p.Cpu);
+                key.Click += delegate { ApplyThreads(key); };
+                keys.Children.Add(key);
+                threadKeys.Add(key);
+            }
+            StackPanel box = new StackPanel();
+            box.Children.Add(new TextBlock { Text = "Cœur " + c.Core, FontSize = 15, FontWeight = FontWeights.SemiBold });
+            box.Children.Add(keys);
+            grid.Children.Add(new Border { Child = box, Style = (Style)Win.FindResource("Panel"), Padding = new Thickness(15, 13, 15, 15) });
         }
+        grid.SizeChanged += delegate { grid.Columns = grid.ActualWidth < 700 ? 2 : 4; };
     }
 
     void ApplyThreads(ToggleButton changed)
@@ -375,6 +412,7 @@ class MainWindow
         Config.Excluded = chosen;
         Config.Save();
         Affinity.ProtectSelf();
+        testPage.Refresh();
         UpdateState();
     }
 
