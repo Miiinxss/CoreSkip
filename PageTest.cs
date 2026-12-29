@@ -17,7 +17,7 @@ class TestPage
     class Card
     {
         public RadioButton Root;
-        public TextBlock State, Blocked;
+        public TextBlock State, Blocked, Kind;
         public Border Bar;
         public List<Border[]> Cells = new List<Border[]>();
         public List<TextBlock> Counts = new List<TextBlock>();
@@ -30,7 +30,8 @@ class TestPage
     readonly Dictionary<int, CoreResult> shown = new Dictionary<int, CoreResult>(); // dernier resultat de chaque coeur
     readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
     readonly TextBlock status;
-    readonly Button quick, full, stop, one;
+    readonly Button quick, full, stop, one, block;
+    readonly Action<IEnumerable<int>> blockThreads;
     readonly List<TextBlock> phases = new List<TextBlock>();
     TextBlock[,] table;
     CoreTest test, last;
@@ -41,14 +42,25 @@ class TestPage
     Brush Res(string n) { return (Brush)win.FindResource(n); }
     static bool Animated { get { return SystemParameters.ClientAreaAnimation; } }
 
-    public TestPage(Window w)
+    public TestPage(Window w, Action<IEnumerable<int>> onBlock)
     {
+        blockThreads = onBlock;
         win = w;
         status = Get<TextBlock>("TestStatus");
         quick = Get<Button>("BtnQuick");
         full = Get<Button>("BtnFull");
         stop = Get<Button>("BtnStop");
         one = Get<Button>("BtnOne");
+        block = Get<Button>("BtnBlock");
+        quick.Content = "Test rapide (" + Minutes(20) + " min)";
+        full.Content = "Test approfondi (" + Minutes(180) + " min)";
+        block.Click += delegate
+        {
+            CoreResult r = ToBlock;
+            if (r == null) return;
+            blockThreads(r.Progress.Select(t => t.Cpu));
+            status.Text = "Le cœur " + r.Core + " est maintenant bloqué pour tes applications.";
+        };
         UniformGrid grid = Get<UniformGrid>("CoreGrid");
         foreach (CoreResult r in CoreTest.AllCores())
         {
@@ -74,6 +86,18 @@ class TestPage
         timer.Tick += delegate { Refresh(); };
     }
 
+    static int Minutes(int perCore) { return (int)Math.Ceiling(Cpu.Cores.Count * (perCore + 0.5) / 60); }
+
+    // Un seul coeur en erreur et pas encore bloque : on propose de le faire. Plusieurs : c'est plutot un reglage general.
+    CoreResult ToBlock
+    {
+        get
+        {
+            List<CoreResult> bad = shown.Values.Where(r => r.Failed).ToList();
+            return test == null && bad.Count == 1 && shown.Count > 1 && !IsBlocked(bad[0]) ? bad[0] : null;
+        }
+    }
+
     static bool IsBlocked(CoreResult r) { return (r.Mask & ~Config.ExcludedMask) == 0; }
 
     // ------------------------------------------------ Construction
@@ -87,6 +111,7 @@ class TestPage
         head.Children.Add(c.State);
         StackPanel name = new StackPanel { Orientation = Orientation.Horizontal };
         name.Children.Add(new TextBlock { Text = "Cœur " + r.Core, FontSize = 15, FontWeight = FontWeights.SemiBold });
+        name.Children.Add(c.Kind = new TextBlock { Text = Cpu.Kind(r.Core), FontSize = 12, Foreground = Res("Muted"), Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom });
         name.Children.Add(c.Blocked = new TextBlock { Text = "bloqué", FontSize = 12, Foreground = Res("Bad"), Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom });
         head.Children.Add(name);
         p.Children.Add(head);
@@ -220,6 +245,9 @@ class TestPage
         TextBlock b = Get<TextBlock>("StatBad");
         b.Text = bad.ToString();
         b.Foreground = bad > 0 ? Res("Bad") : win.Foreground;
+        CoreResult toBlock = ToBlock;
+        block.Visibility = toBlock == null ? Visibility.Collapsed : Visibility.Visible;
+        if (toBlock != null) block.Content = "Bloquer le cœur " + toBlock.Core;
         double all = (finished + (now == null ? 0 : Done)) / count;
         TimeSpan left = TimeSpan.FromSeconds(test == null ? 0 : (1 - all) * count * test.Seconds);
         Get<TextBlock>("StatTime").Text = test == null ? "–" : (left.TotalMinutes >= 1 ? (int)left.TotalMinutes + " min " : "") + left.Seconds + " s";
@@ -255,9 +283,10 @@ class TestPage
     {
         Card c = cards[r.Core];
         bool running = r.State == CoreState.EnCours;
-        c.State.Text = r.State == CoreState.Bon ? "OK" : Label(r.State);
+        c.State.Text = r.State == CoreState.Bon ? "OK" : r.State == CoreState.Attente ? "–" : Label(r.State);
         c.State.Foreground = Tint(r);
         c.Blocked.Visibility = IsBlocked(r) ? Visibility.Visible : Visibility.Collapsed;
+        c.Kind.Visibility = IsBlocked(r) ? Visibility.Collapsed : Visibility.Visible; // pas la place pour les deux
         for (int i = 0; i < c.Cells.Count; i++)
         {
             ThreadProgress t = r.Progress[i];

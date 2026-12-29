@@ -80,6 +80,25 @@
       </ControlTemplate></Setter.Value></Setter>
     </Style>
 
+    <Style x:Key="Star" TargetType="ToggleButton">
+      <Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/><Setter Property="VerticalAlignment" Value="Top"/><Setter Property="Margin" Value="4"/>
+      <Setter Property="Opacity" Value="0"/>
+      <Setter Property="ToolTip" Value="Ajouter aux favoris"/>
+      <Setter Property="AutomationProperties.Name" Value="Favori"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+        <Border x:Name="b" Background="#B0101214" CornerRadius="8">
+          <TextBlock x:Name="t" Text="&#xE734;" FontFamily="{StaticResource Glyphs}" FontSize="14" Foreground="#ECEEEF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="t" Property="Text" Value="&#xE735;"/><Setter TargetName="t" Property="Foreground" Value="{StaticResource Ok}"/><Setter Property="ToolTip" Value="Retirer des favoris"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#343B40"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Opacity" Value="1"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
     <Style x:Key="Tile" TargetType="Button">
       <Setter Property="Width" Value="132"/>
       <Setter Property="Height" Value="132"/>
@@ -99,11 +118,13 @@
             <Border Background="{StaticResource Ok}" CornerRadius="6" Padding="6,1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Visibility="{Binding NewBadge}">
               <TextBlock Text="Nouveau" FontSize="10.5" FontWeight="SemiBold" Foreground="#06281D"/>
             </Border>
+            <ToggleButton x:Name="star" Tag="fav" Style="{StaticResource Star}" IsChecked="{Binding Fav, Mode=OneWay}"/>
           </Grid>
         </Border>
         <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True">
             <Setter TargetName="b" Property="Background" Value="{StaticResource CardHover}"/>
+            <Setter TargetName="star" Property="Opacity" Value="1"/>
             <Trigger.EnterActions><BeginStoryboard><Storyboard>
               <DoubleAnimation Storyboard.TargetName="img" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.12" Duration="0:0:0.14"/>
               <DoubleAnimation Storyboard.TargetName="img" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.12" Duration="0:0:0.14"/>
@@ -114,6 +135,30 @@
             </Storyboard></BeginStoryboard></Trigger.ExitActions>
           </Trigger>
           <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#30373C"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- Jeu avec sa jaquette -->
+    <Style x:Key="CoverTile" TargetType="Button" BasedOn="{StaticResource Tile}">
+      <Setter Property="Height" Value="228"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid Background="Transparent">
+          <Grid.RowDefinitions><RowDefinition Height="198"/><RowDefinition/></Grid.RowDefinitions>
+          <Border x:Name="b" Background="{StaticResource Card}" CornerRadius="10">
+            <Image Source="{Binding SmallIcon}" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality"/>
+          </Border>
+          <Border x:Name="c" CornerRadius="10"><Border.Background><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill"/></Border.Background></Border>
+          <Border x:Name="edge" CornerRadius="10" BorderThickness="2" BorderBrush="Transparent"/>
+          <Border Background="{StaticResource Ok}" CornerRadius="6" Padding="6,1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Visibility="{Binding NewBadge}">
+            <TextBlock Text="Nouveau" FontSize="10.5" FontWeight="SemiBold" Foreground="#06281D"/>
+          </Border>
+            <ToggleButton x:Name="star" Tag="fav" Style="{StaticResource Star}" IsChecked="{Binding Fav, Mode=OneWay}"/>
+          <TextBlock Grid.Row="1" Text="{Binding Name}" FontSize="12.5" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="4,8,4,0"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="edge" Property="BorderBrush" Value="{StaticResource Ok}"/><Setter TargetName="star" Property="Opacity" Value="1"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="c" Property="Opacity" Value="0.7"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -178,6 +223,11 @@
 
     <DataTemplate x:Key="TileTemplate">
       <Button Style="{StaticResource Tile}" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
+        <Button.ContextMenu><ContextMenu/></Button.ContextMenu>
+      </Button>
+    </DataTemplate>
+    <DataTemplate x:Key="CoverTemplate">
+      <Button Style="{StaticResource CoverTile}" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
         <Button.ContextMenu><ContextMenu/></Button.ContextMenu>
       </Button>
     </DataTemplate>
@@ -295,9 +345,21 @@
         <ScrollViewer x:Name="PageApps" Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False">
           <StackPanel Margin="32,0,20,24">
             <TextBlock x:Name="Empty" Style="{StaticResource Note}" FontSize="14" Text="Recherche de tes applications…"/>
+            <StackPanel x:Name="SecFav" Margin="0,0,0,20">
+              <TextBlock Style="{StaticResource Head}" Text="Favoris"/>
+              <ItemsControl x:Name="ListFav" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
+            </StackPanel>
+            <StackPanel x:Name="SecRecent" Margin="0,0,0,20">
+              <TextBlock Style="{StaticResource Head}" Text="Récentes"/>
+              <ItemsControl x:Name="ListRecent" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
+            </StackPanel>
             <StackPanel x:Name="SecOn" Margin="0,0,0,20">
               <TextBlock Style="{StaticResource Head}" Text="Toujours allumées"/>
               <ItemsControl x:Name="ListOn" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
+            </StackPanel>
+            <StackPanel x:Name="SecGames" Margin="0,0,0,20">
+              <TextBlock Style="{StaticResource Head}" Text="Jeux Steam et Epic"/>
+              <ItemsControl x:Name="ListGames" ItemTemplate="{StaticResource CoverTemplate}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
             </StackPanel>
             <StackPanel x:Name="SecMine" Margin="0,0,0,20">
               <TextBlock Style="{StaticResource Head}" Text="Applications et jeux"/>
@@ -316,12 +378,13 @@
               <StackPanel>
                 <DockPanel>
                   <StackPanel x:Name="TestButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="24,0,0,0">
-                    <Button x:Name="BtnQuick" Style="{StaticResource Primary}" Content="Test rapide (3 min)"/>
-                    <Button x:Name="BtnFull" Style="{StaticResource Btn}" Content="Test approfondi (25 min)" Margin="10,0,0,0"/>
+                    <Button x:Name="BtnQuick" Style="{StaticResource Primary}"/>
+                    <Button x:Name="BtnFull" Style="{StaticResource Btn}" Margin="10,0,0,0"/>
                     <Button x:Name="BtnStop" Style="{StaticResource Btn}" Content="Arrêter le test" Visibility="Collapsed"/>
                   </StackPanel>
                   <TextBlock x:Name="TestStatus" TextWrapping="Wrap" VerticalAlignment="Center" MinHeight="36" Text="Enregistre ton travail et ferme tes jeux avant de commencer : un cœur défaillant peut faire redémarrer le PC."/>
                 </DockPanel>
+                <Button x:Name="BtnBlock" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed"/>
                 <Grid x:Name="TestTrack" Height="6" Margin="0,16,0,0">
                   <Border Background="{StaticResource Track}" CornerRadius="3"/>
                   <Border x:Name="TestBar" Background="{StaticResource Ok}" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
@@ -371,7 +434,8 @@
         <ScrollViewer x:Name="PageSettings" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
           <StackPanel Margin="32,0,20,24">
             <TextBlock Style="{StaticResource Head}" Text="Threads bloqués" Margin="0,0,0,4"/>
-            <TextBlock Style="{StaticResource Note}" Text="Clique sur un thread pour le bloquer ou le libérer." Margin="0,0,0,12"/>
+            <TextBlock x:Name="CpuText" Style="{StaticResource Note}" Margin="0,0,0,2"/>
+            <TextBlock Style="{StaticResource Note}" Text="Clique sur un thread pour le bloquer ou le libérer. Pour éviter un cœur, bloque tous ses threads." Margin="0,0,0,12"/>
             <UniformGrid x:Name="ThreadGrid" Columns="4" Margin="0,0,0,16"/>
             <TextBlock Style="{StaticResource Head}" Text="Protection"/>
             <Border Style="{StaticResource Panel}">
@@ -391,13 +455,21 @@
                     <TextBlock Style="{StaticResource Note}" Text="S'ouvre discrètement près de l'horloge."/>
                   </StackPanel>
                 </DockPanel>
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
+                <DockPanel>
+                  <CheckBox x:Name="SwAdminStart" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Démarrer en administrateur"/>
+                  <StackPanel Margin="0,0,24,0">
+                    <TextBlock Text="Démarrer en administrateur"/>
+                    <TextBlock Style="{StaticResource Note}" Text="Protège aussi les programmes ouverts en admin, dès l'ouverture de Windows. Ton accord n'est demandé qu'une fois."/>
+                  </StackPanel>
+                </DockPanel>
                 <StackPanel x:Name="RowAdmin">
                   <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
                   <DockPanel>
                     <Button x:Name="BtnAdmin" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Relancer en admin"/>
                     <StackPanel Margin="0,0,24,0">
-                      <TextBlock Text="Mode administrateur"/>
-                      <TextBlock Style="{StaticResource Note}" Text="Protège aussi les programmes ouverts en administrateur."/>
+                      <TextBlock Text="Passer en administrateur maintenant"/>
+                      <TextBlock Style="{StaticResource Note}" Text="Pareil, mais seulement jusqu'à la fermeture du lanceur."/>
                     </StackPanel>
                   </DockPanel>
                 </StackPanel>

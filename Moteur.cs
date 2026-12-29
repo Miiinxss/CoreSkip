@@ -14,26 +14,39 @@ using System.Threading;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Lanceur sans coeur 6")]
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.4.0.0")]
 
 // ---------------------------------------------------------------- Reglages
 static class Config
 {
     // Les fichiers restent a cote de l'exe : le dossier peut etre deplace tel quel.
-    public static readonly string Dir = AppDomain.CurrentDomain.BaseDirectory;
+    // Sauf pour la copie lancee par la tache planifiee, qui recoit le dossier d'origine.
+    public static readonly string Dir = FindDir();
+    static string FindDir()
+    {
+        string[] a = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(a, "--dossier");
+        return i > 0 && i + 1 < a.Length && Directory.Exists(a[i + 1]) ? a[i + 1] : AppDomain.CurrentDomain.BaseDirectory;
+    }
     static readonly string FileSettings = Path.Combine(Dir, "reglages.txt");
     static readonly string FileManual = Path.Combine(Dir, "ajouts-manuels.txt");
     static readonly string FileCategories = Path.Combine(Dir, "categories.txt");
+    static readonly string FileFavorites = Path.Combine(Dir, "favoris.txt");
+    static readonly string FileRecent = Path.Combine(Dir, "recentes.txt");
     static readonly string FileKnown = Path.Combine(Dir, "apps-connues.txt");
 
-    public static List<int> Excluded = new List<int> { 12, 13 };
+    public static List<int> Excluded = new List<int>(); // rien de bloque tant que l'utilisateur n'a pas choisi
+    public static bool FirstRun;
     public static bool Guard = true;
     public static List<string> Manual = new List<string>();
+    public static List<string> Favorites = new List<string>(), Recent = new List<string>();
     public static Dictionary<string, Category> Moved = new Dictionary<string, Category>(); // choix faits au clic droit
     public static HashSet<string> Known; // null au tout premier lancement
 
     public static void Load()
     {
+        FirstRun = !File.Exists(FileSettings);
+        bool sameCpu = true;
         foreach (string line in ReadLines(FileSettings))
         {
             int i = line.IndexOf('=');
@@ -41,9 +54,13 @@ static class Config
             string k = line.Substring(0, i).Trim(), v = line.Substring(i + 1).Trim();
             List<int> threads;
             if (k == "threads_exclus" && TryParseThreads(v, out threads)) Excluded = threads;
+            if (k == "processeur") sameCpu = v == Cpu.Name;
             if (k == "protection_globale") Guard = v != "0";
         }
+        if (!sameCpu) Excluded = new List<int>(); // dossier copie sur un autre PC : ces threads n'ont plus de sens
         Manual = ReadLines(FileManual).ToList();
+        Favorites = ReadLines(FileFavorites).ToList();
+        Recent = ReadLines(FileRecent).ToList();
         foreach (string line in ReadLines(FileCategories))
         {
             int i = line.IndexOf('\t');
@@ -64,8 +81,10 @@ static class Config
         try
         {
             File.WriteAllLines(FileSettings, new[] {
-                "threads_exclus=" + string.Join(",", Excluded), "protection_globale=" + (Guard ? "1" : "0") });
+                "threads_exclus=" + string.Join(",", Excluded), "protection_globale=" + (Guard ? "1" : "0"), "processeur=" + Cpu.Name });
             File.WriteAllLines(FileManual, Manual);
+            File.WriteAllLines(FileFavorites, Favorites);
+            File.WriteAllLines(FileRecent, Recent);
             File.WriteAllLines(FileCategories, Moved.Select(m => m.Value + "\t" + m.Key));
             if (Known != null) File.WriteAllLines(FileKnown, Known);
         }
@@ -84,7 +103,7 @@ static class Config
             if (!int.TryParse(p, out n) || n < 0 || n >= Environment.ProcessorCount) return false;
             if (!result.Contains(n)) result.Add(n);
         }
-        return result.Count > 0 && result.Count < Environment.ProcessorCount;
+        return result.Count < Environment.ProcessorCount;
     }
 
     public static ulong ExcludedMask
@@ -205,7 +224,8 @@ enum Category { ToujoursAllumee, MesApplis, OutilWindows }
 
 class AppEntry
 {
-    public string Name, Target, IconPath, Source, Link = "";
+    public string Name, Target, IconPath, Source, Link = "", CoverPath;
+    public bool IsGame { get { return Source == "Steam" || Source == "Epic"; } }
     public Bitmap Icon;
 
     static readonly Regex alwaysOn = new Regex(@"^(discord.*|steam|epic games launcher|spotify.*|battle\.net|ea( app)?|ubisoft connect|gog galaxy|riot client|whatsapp.*|telegram.*|slack|signal)$", RegexOptions.IgnoreCase);
@@ -247,7 +267,7 @@ static class Scanner
             foreach (AppEntry a in list)
             {
                 Bitmap b;
-                if (!icons.TryGetValue(a.Target, out b)) icons[a.Target] = b = ShellIcon.Get(a.IconPath, 96);
+                if (!icons.TryGetValue(a.Target, out b)) icons[a.Target] = b = CoverIcon(a.CoverPath) ?? ShellIcon.Get(a.IconPath, 96);
                 a.Icon = b;
             }
         return list;
@@ -305,9 +325,50 @@ static class Scanner
                 string id = Regex.Match(text, "\"appid\"\\s+\"(\\d+)\"").Groups[1].Value;
                 string name = Regex.Match(text, "\"name\"\\s+\"([^\"]+)\"").Groups[1].Value;
                 if (id == "" || id == "228980") continue; // 228980 = composants communs Steam
-                Add(d, name, "steam://rungameid/" + id, Path.Combine(root, "steam.exe"), "Steam");
+                string target = "steam://rungameid/" + id;
+                Add(d, name, target, Path.Combine(root, "steam.exe"), "Steam");
+                AppEntry game;
+                if (d.TryGetValue(name, out game) && game.Target == target) game.CoverPath = SteamCover(root, id);
             }
         }
+    }
+
+    // Jaquette deja telechargee par Steam, sinon null.
+    static string SteamCover(string root, string id)
+    {
+        try
+        {
+            string cache = Path.Combine(root, @"appcache\librarycache"), dir = Path.Combine(cache, id), old = Path.Combine(cache, id + "_library_600x900.jpg");
+            if (File.Exists(old)) return old;
+            if (!Directory.Exists(dir)) return null;
+            return Directory.GetFiles(dir, "library_*.jpg", SearchOption.AllDirectories)
+                .Where(f => Regex.IsMatch(Path.GetFileName(f), @"^library_(600x900|capsule)(_[a-z]+)?\.jpg$", RegexOptions.IgnoreCase))
+                .OrderBy(f => Path.GetFileName(f).Length).FirstOrDefault();
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    // Haut de la jaquette en carre : tous les jeux Steam ont sinon la meme icone.
+    static Bitmap CoverIcon(string path)
+    {
+        if (path == null) return null;
+        try
+        {
+            using (Bitmap all = new Bitmap(path))
+            {
+                int side = Math.Min(all.Width, all.Height);
+                Bitmap b = new Bitmap(96, 96, PixelFormat.Format32bppArgb);
+                using (Graphics g = Graphics.FromImage(b))
+                {
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(all, new Rectangle(0, 0, 96, 96), new Rectangle((all.Width - side) / 2, (all.Height - side) / 2, side, side), GraphicsUnit.Pixel);
+                }
+                return b;
+            }
+        }
+        catch (ArgumentException) { return null; } // image illisible
+        catch (IOException) { return null; }
     }
 
     static void ScanEpic(Dictionary<string, AppEntry> d)

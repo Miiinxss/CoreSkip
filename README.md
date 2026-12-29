@@ -8,16 +8,17 @@ Un lanceur pour Windows qui empêche tes applications d'utiliser un cœur de pro
 
 Quand un seul cœur du processeur est instable, les applications qui passent dessus peuvent planter au hasard. Ce lanceur leur interdit ce cœur et les laisse tourner sur tous les autres, en attendant une vraie réparation.
 
-Il a été créé pour un processeur à 8 cœurs et 16 threads dont le cœur 6 (threads 12 et 13) était suspect, d'où son nom. Tu peux bloquer d'autres threads dans les réglages.
+Il a été créé pour un processeur à 8 cœurs et 16 threads dont le cœur 6 (threads 12 et 13) était suspect, d'où son nom. Il s'adapte à chaque processeur, et rien n'est bloqué tant que tu n'as pas choisi.
 
 ## Ce qu'il fait
 
+- **S'adapte au processeur** : nombre de cœurs, un ou deux threads par cœur, cœurs performants et économes des Intel récents.
 - **Protège toutes les applications**, même celles ouvertes sans passer par lui. Il vérifie les programmes chaque seconde.
 - **Trouve tes applications tout seul** : menu Démarrer, Microsoft Store, Steam et Epic Games. Les nouvelles s'ajoutent après leur installation.
-- **Les range** en trois groupes : toujours allumées (Discord, Steam…), applications et jeux, outils Windows. Un clic droit permet de les déplacer.
-- **Teste chaque cœur, thread par thread**, avec huit types de calculs dont le résultat est connu. Compte 3 ou 25 minutes environ sur 8 cœurs.
+- **Les range** en trois groupes : toujours allumées (Discord, Steam…), applications et jeux, outils Windows. Un clic droit permet de les déplacer. Tu peux aussi avoir des favoris et retrouver les applis récentes. Les jeux Steam ont leur jaquette.
+- **Teste chaque cœur, thread par thread**, avec huit types de calculs dont le résultat est connu. Compte 3 ou 25 minutes environ sur 8 cœurs. S'il trouve un seul cœur en erreur, il propose de le bloquer.
 - **Liste les plantages** des 30 derniers jours, avec leur cause probable et si la protection était active.
-- **Reste discret** près de l'horloge et peut démarrer avec Windows.
+- **Reste discret** près de l'horloge et peut démarrer avec Windows, en administrateur si tu veux.
 
 ### Test des cœurs
 
@@ -51,7 +52,7 @@ Il faut Windows 64 bits avec .NET Framework 4.6 ou plus récent, déjà présent
    ```
 
 3. Ouvre `LanceurSansCoeur6.exe`.
-4. **Va dans Réglages et choisis les threads à bloquer.** Par défaut, ce sont les threads 12 et 13.
+4. Lance le test des cœurs pour trouver le cœur en erreur, ou choisis toi-même les threads à bloquer dans Réglages.
 
 Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
 
@@ -61,9 +62,11 @@ Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
 - Sans le mode administrateur, les programmes ouverts en administrateur ne sont pas protégés. Certains programmes de Windows ne peuvent pas l'être. La liste est dans Réglages.
 - Une application ouverte hors du lanceur peut toucher le cœur bloqué pendant une seconde environ.
 - Windows n'indique pas sur quel cœur une appli a planté. La page Plantages donne des indices, pas une preuve. Elle ne connaît la protection que depuis la version 2.3, et ne sait pas si une appli ouverte en administrateur était vraiment protégée.
+- Au-delà de 64 threads, seul le groupe de threads du lanceur est géré.
+- « Démarrer en administrateur » place une copie du programme dans Program Files et crée une tâche planifiée. Désactiver l'option retire les deux.
 - Un test sans erreur ne prouve pas que le processeur est sain. Des plantages peuvent aussi venir de la mémoire, d'un pilote ou de l'application.
 - Le test peut faire redémarrer un PC instable : enregistre ton travail avant.
-- Il n'a été essayé que sur un seul PC, sous Windows 11. Le lancement de jeux Steam et Epic n'a pas encore été vérifié.
+- Il n'a été essayé que sur un seul PC, sous Windows 11. Les autres processeurs ont seulement été simulés. Le lancement de jeux Steam et Epic n'a pas encore été vérifié.
 
 ## Les fichiers
 
@@ -74,6 +77,8 @@ Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
 | `Test.cs` | Calculs et déroulement du test des cœurs |
 | `PageTest.cs` | Page du test des cœurs |
 | `PageJournal.cs` | Lecture des plantages et page Plantages |
+| `Processeur.cs` | Détection des cœurs |
+| `Demarrage.cs` | Démarrage en administrateur |
 | `compiler.ps1` | Fabrique `LanceurSansCoeur6.exe` |
 
 Le code a été écrit avec l'aide de Claude, l'IA d'Anthropic.

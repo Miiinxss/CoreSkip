@@ -260,9 +260,6 @@ class CoreResult
 // Enchaine les coeurs et rend compte a la page.
 class CoreTest
 {
-    [StructLayout(LayoutKind.Sequential)]
-    struct CpuInfo { public UIntPtr Mask; public int Relation; public ulong A, B; }
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetLogicalProcessorInformation([Out] CpuInfo[] buf, ref int size);
     [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
     [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
 
@@ -280,15 +277,7 @@ class CoreTest
 
     public CoreTest(double secondsPerCore, IEnumerable<CoreResult> cores) { Seconds = secondsPerCore; Results = cores.ToList(); }
 
-    public static List<CoreResult> AllCores()
-    {
-        int size = 0, one = Marshal.SizeOf(typeof(CpuInfo));
-        GetLogicalProcessorInformation(null, ref size);
-        CpuInfo[] buf = new CpuInfo[size / one];
-        if (!GetLogicalProcessorInformation(buf, ref size)) throw new System.ComponentModel.Win32Exception();
-        return buf.Where(i => i.Relation == 0).Select(i => i.Mask.ToUInt64()).OrderBy(m => m)
-            .Select((m, n) => new CoreResult(n, m)).ToList();
-    }
+    public static List<CoreResult> AllCores() { return Cpu.Cores.Select((c, n) => new CoreResult(n, c.Mask)).ToList(); }
 
     public void Run(Action changed)
     {
@@ -410,7 +399,7 @@ class CoreTest
         else if (bad.Count == 1 && (bad[0].Mask & ~blocked) == 0)
             s = "Le cœur " + names + " fait des erreurs, et tu le bloques déjà. Remets PBO et Curve Optimizer par défaut dans le BIOS, puis reteste. S'il échoue encore, fais jouer la garantie.";
         else if (bad.Count == 1)
-            s = "Le cœur " + names + " fait des erreurs, mais il n'est pas bloqué. Bloque les threads " + bad[0].Threads + " dans Réglages.";
+            s = "Le cœur " + names + " fait des erreurs, mais il n'est pas bloqué. Bloque-le pour que tes applications l'évitent.";
         else
             s = "Plusieurs cœurs font des erreurs (" + names + "). Ça ressemble plus à un réglage général : remets le BIOS par défaut, sans EXPO ni PBO, puis reteste.";
         if (t.Results.Any(r => r.State == CoreState.Invalide)) s += " Certains cœurs n'ont pas pu être testés.";
