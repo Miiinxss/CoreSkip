@@ -451,6 +451,8 @@
 
         <ScrollViewer x:Name="PageSettings" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
           <StackPanel Margin="32,0,20,24">
+            <TextBlock Style="{StaticResource Head}" Text="Langue"/>
+            <StackPanel x:Name="LanguageRow" Orientation="Horizontal" Margin="0,0,0,28"/>
             <TextBlock Style="{StaticResource Head}" Text="Threads bloqués" Margin="0,0,0,4"/>
             <TextBlock x:Name="CpuText" Style="{StaticResource Note}" Margin="0,0,0,2"/>
             <TextBlock Style="{StaticResource Note}" Text="Clique sur un thread pour le bloquer ou le libérer. Pour éviter un cœur, bloque tous ses threads." Margin="0,0,0,12"/>
@@ -489,7 +491,7 @@
                     <Button x:Name="BtnAdmin" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Relancer en admin"/>
                     <StackPanel Margin="0,0,24,0">
                       <TextBlock Text="Passer en administrateur maintenant"/>
-                      <TextBlock Style="{StaticResource Note}" Text="Pareil, mais seulement jusqu'à la fermeture du lanceur."/>
+                      <TextBlock Style="{StaticResource Note}" Text="Pareil, mais seulement jusqu'à la fermeture de CoreSkip."/>
                     </StackPanel>
                   </DockPanel>
                 </StackPanel>

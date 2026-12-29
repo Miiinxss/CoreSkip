@@ -24,7 +24,7 @@ class TestPage
         public CoreState Shown = CoreState.Attente;
     }
 
-    static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
+    static CultureInfo Fr { get { return L.Culture; } }
     readonly Window win;
     readonly Dictionary<int, Card> cards = new Dictionary<int, Card>();
     readonly Dictionary<int, CoreResult> shown = new Dictionary<int, CoreResult>(); // dernier resultat de chaque coeur
@@ -52,14 +52,14 @@ class TestPage
         stop = Get<Button>("BtnStop");
         one = Get<Button>("BtnOne");
         block = Get<Button>("BtnBlock");
-        quick.Content = "Test rapide (" + Minutes(20) + " min)";
-        full.Content = "Test approfondi (" + Minutes(180) + " min)";
+        quick.Content = L.T("Test rapide ({0} min)", Minutes(20));
+        full.Content = L.T("Test approfondi ({0} min)", Minutes(180));
         block.Click += delegate
         {
             CoreResult r = ToBlock;
             if (r == null) return;
             blockThreads(r.Progress.Select(t => t.Cpu));
-            status.Text = "Le cœur " + r.Core + " est maintenant bloqué pour tes applications.";
+            status.Text = L.T("Le cœur {0} est maintenant bloqué pour tes applications.", r.Core);
         };
         UniformGrid grid = Get<UniformGrid>("CoreGrid");
         foreach (CoreResult r in CoreTest.AllCores())
@@ -110,9 +110,9 @@ class TestPage
         DockPanel.SetDock(c.State, Dock.Right);
         head.Children.Add(c.State);
         StackPanel name = new StackPanel { Orientation = Orientation.Horizontal };
-        name.Children.Add(new TextBlock { Text = "Cœur " + r.Core, FontSize = 15, FontWeight = FontWeights.SemiBold });
+        name.Children.Add(new TextBlock { Text = L.T("Cœur {0}", r.Core), FontSize = 15, FontWeight = FontWeights.SemiBold });
         name.Children.Add(c.Kind = new TextBlock { Text = Cpu.Kind(r.Core), FontSize = 12, Foreground = Res("Muted"), Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom });
-        name.Children.Add(c.Blocked = new TextBlock { Text = "bloqué", FontSize = 12, Foreground = Res("Bad"), Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom });
+        name.Children.Add(c.Blocked = new TextBlock { Text = L.T("bloqué"), FontSize = 12, Foreground = Res("Bad"), Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom });
         head.Children.Add(name);
         p.Children.Add(head);
         foreach (ThreadProgress t in r.Progress)
@@ -126,7 +126,7 @@ class TestPage
             UniformGrid cells = new UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Center };
             Border[] list = new Border[Calc.Names.Length];
             for (int k = 0; k < list.Length; k++)
-                cells.Children.Add(list[k] = new Border { Height = 10, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 3, 0), ToolTip = "Thread " + t.Cpu + " : " + Calc.Names[k] });
+                cells.Children.Add(list[k] = new Border { Height = 10, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 3, 0), ToolTip = L.T("Thread {0} : {1}", t.Cpu, L.T(Calc.Names[k])) });
             row.Children.Add(cells);
             p.Children.Add(row);
             c.Cells.Add(list);
@@ -152,20 +152,20 @@ class TestPage
         for (int i = 0; i <= n; i++) g.ColumnDefinitions.Add(new ColumnDefinition());
         for (int k = 0; k <= Calc.Names.Length; k++) g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) });
         table = new TextBlock[Calc.Names.Length, n];
-        Cell(g, 0, 0, "Type de calcul").Foreground = Res("Muted");
+        Cell(g, 0, 0, L.T("Type de calcul")).Foreground = Res("Muted");
         for (int i = 0; i < n; i++) Cell(g, 0, i + 1, "Thread " + r.Progress[i].Cpu).Foreground = Res("Muted");
         for (int k = 0; k < Calc.Names.Length; k++)
         {
             Border line = new Border { Height = 1, Background = Res("Line"), VerticalAlignment = VerticalAlignment.Top };
             Grid.SetRow(line, k + 1); Grid.SetColumnSpan(line, n + 1);
             g.Children.Add(line);
-            Cell(g, k + 1, 0, char.ToUpper(Calc.Names[k][0]) + Calc.Names[k].Substring(1));
+            Cell(g, k + 1, 0, char.ToUpper(L.T(Calc.Names[k])[0]) + L.T(Calc.Names[k]).Substring(1));
             for (int i = 0; i < n; i++) table[k, i] = Cell(g, k + 1, i + 1, "");
         }
         UniformGrid steps = Get<UniformGrid>("PhaseRow");
         steps.Children.Clear(); phases.Clear();
-        string[] names = n == 1 ? new[] { "Thread " + r.Progress[0].Cpu + " seul", null, null, "À-coups" }
-            : new[] { "Thread " + r.Progress[0].Cpu + " seul", "Thread " + r.Progress[1].Cpu + " seul", "Les deux", "À-coups" };
+        string[] names = n == 1 ? new[] { L.T("Thread {0} seul", r.Progress[0].Cpu), null, null, L.T("À-coups") }
+            : new[] { L.T("Thread {0} seul", r.Progress[0].Cpu), L.T("Thread {0} seul", r.Progress[1].Cpu), L.T("Les deux"), L.T("À-coups") };
         foreach (string s in names)
         {
             TextBlock t = new TextBlock { Text = s, FontSize = 13, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -188,7 +188,7 @@ class TestPage
     {
         int core = CoreTest.InterruptedCore();
         if (core < 0) return false;
-        status.Text = "Le PC s'est arrêté pendant le test du cœur " + core + ". Si tu ne l'as pas éteint toi-même, c'est un signe fort que ce cœur est instable.";
+        status.Text = L.T("Le PC s'est arrêté pendant le test du cœur {0}. Si tu ne l'as pas éteint toi-même, c'est un signe fort que ce cœur est instable.", core);
         if (shown.ContainsKey(core)) Select(core);
         return true;
     }
@@ -202,19 +202,20 @@ class TestPage
         quick.Visibility = full.Visibility = one.Visibility = Visibility.Collapsed;
         stop.Visibility = Visibility.Visible;
         foreach (CoreResult r in t.Results) shown[r.Core] = r;
-        status.Text = "Préparation…";
+        status.Text = L.T("Préparation…");
         Refresh();
         timer.Start();
         new Thread(() =>
         {
             string error = null;
             try { t.Run(() => win.Dispatcher.BeginInvoke((Action)Refresh)); }
-            catch (Exception e) { error = "Le test n'a pas pu continuer : " + e.Message; }
+            catch (Exception e) { error = L.T("Le test n'a pas pu continuer : {0}", e.Message); }
             win.Dispatcher.BeginInvoke((Action)(() => Finish(t, error)));
         }) { IsBackground = true }.Start();
     }
 
     public void Stop() { if (test != null) test.Stop(); }
+    public bool Running { get { return test != null; } }
 
     void Finish(CoreTest t, string error)
     {
@@ -247,12 +248,12 @@ class TestPage
         b.Foreground = bad > 0 ? Res("Bad") : win.Foreground;
         CoreResult toBlock = ToBlock;
         block.Visibility = toBlock == null ? Visibility.Collapsed : Visibility.Visible;
-        if (toBlock != null) block.Content = "Bloquer le cœur " + toBlock.Core;
+        if (toBlock != null) block.Content = L.T("Bloquer le cœur {0}", toBlock.Core);
         double all = (finished + (now == null ? 0 : Done)) / count;
         TimeSpan left = TimeSpan.FromSeconds(test == null ? 0 : (1 - all) * count * test.Seconds);
         Get<TextBlock>("StatTime").Text = test == null ? "–" : (left.TotalMinutes >= 1 ? (int)left.TotalMinutes + " min " : "") + left.Seconds + " s";
         SetWidth(Get<Border>("TestBar"), all * Get<Grid>("TestTrack").ActualWidth);
-        if (now != null) status.Text = "Test du cœur " + now.Core + " en cours. Évite d'utiliser le PC pendant ce temps.";
+        if (now != null) status.Text = L.T("Test du cœur {0} en cours. Évite d'utiliser le PC pendant ce temps.", now.Core);
     }
 
     static void SetWidth(Border bar, double w)
@@ -265,12 +266,12 @@ class TestPage
     {
         switch (s)
         {
-            case CoreState.EnCours: return "En cours";
-            case CoreState.Bon: return "Aucune erreur";
-            case CoreState.Erreur: return "Erreur";
-            case CoreState.Plante: return "Planté";
-            case CoreState.Invalide: return "Non testé";
-            default: return "Pas testé";
+            case CoreState.EnCours: return L.T("En cours");
+            case CoreState.Bon: return L.T("Aucune erreur");
+            case CoreState.Erreur: return L.T("Erreur");
+            case CoreState.Plante: return L.T("Planté");
+            case CoreState.Invalide: return L.T("Non testé");
+            default: return L.T("Pas testé");
         }
     }
 
@@ -295,7 +296,7 @@ class TestPage
             c.Counts[i].Text = t.Total == 0 ? "" : t.Total.ToString("N0", Fr);
         }
         SetWidth(c.Bar, running ? Done * ((FrameworkElement)c.Bar.Parent).ActualWidth : 0);
-        AutomationProperties.SetName(c.Root, "Cœur " + r.Core + ", threads " + r.Threads + ", " + Label(r.State));
+        AutomationProperties.SetName(c.Root, L.T("Cœur {0}, threads {1}, {2}", r.Core, r.Threads, Label(r.State)));
         if (c.Shown != r.State) Effect(c, r);
         c.Shown = r.State;
     }
@@ -315,14 +316,16 @@ class TestPage
         c.Root.BorderBrush = b;
     }
 
+    static string Right(long n) { return L.N(n, "{0:N0} juste", "{0:N0} justes"); }
+
     void PaintDetail()
     {
         CoreResult r = shown[selected];
         bool running = r.State == CoreState.EnCours;
-        Get<TextBlock>("DetailTitle").Text = "Détail du cœur " + r.Core;
+        Get<TextBlock>("DetailTitle").Text = L.T("Détail du cœur {0}", r.Core);
         TextBlock state = Get<TextBlock>("DetailState");
-        state.Text = Label(r.State) + (r.Detail == "" ? "" : " : " + r.Detail)
-            + (r.Total == 0 ? "" : ", " + r.Total.ToString("N0", Fr) + " calculs justes") + (IsBlocked(r) ? ". Bloqué pour tes applications." : ".");
+        state.Text = (r.Detail == "" ? Label(r.State) : L.T("{0} : {1}", Label(r.State), r.Detail))
+            + (r.Total == 0 ? "" : L.T(", {0:N0} calculs justes", r.Total)) + (IsBlocked(r) ? L.T(". Bloqué pour tes applications.") : ".");
         state.Foreground = r.Failed ? Res("Bad") : Res("Muted");
         for (int i = 0; i < phases.Count; i++)
         {
@@ -338,7 +341,7 @@ class TestPage
                 ThreadProgress t = r.Progress[i];
                 TextBlock cell = table[k, i];
                 bool active = running && t.Current == k;
-                cell.Text = t.Bad == k ? "Résultat faux, après " + t.Counts[k].ToString("N0", Fr) + (t.Counts[k] > 1 ? " justes" : " juste") : t.Counts[k] > 0 ? t.Counts[k].ToString("N0", Fr) + (t.Counts[k] > 1 ? " justes" : " juste") : active ? "En cours" : "–";
+                cell.Text = t.Bad == k ? L.T("Résultat faux, après {0}", Right(t.Counts[k])) : t.Counts[k] > 0 ? Right(t.Counts[k]) : active ? L.T("En cours") : "–";
                 cell.Foreground = t.Bad == k ? Res("Bad") : active ? Brushes.White : t.Counts[k] > 0 ? Res("Ok") : Res("Muted");
             }
     }

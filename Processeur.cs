@@ -28,7 +28,7 @@ static class Cpu
         get
         {
             string s = Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", null) as string;
-            return string.IsNullOrWhiteSpace(s) ? "Processeur" : Regex.Replace(s, @"\s+(\d+-Core\s+)?(Processor|CPU)\b.*$", "").Trim();
+            return string.IsNullOrWhiteSpace(s) ? L.T("Processeur") : Regex.Replace(s, @"\s+(\d+-Core\s+)?(Processor|CPU)\b.*$", "").Trim();
         }
     }
 
@@ -57,7 +57,7 @@ static class Cpu
     // "économe" pour les petits coeurs d'un processeur mixte, sinon rien.
     public static string Kind(int core)
     {
-        return Hybrid && Cores[core].Class < Cores.Max(c => c.Class) ? "économe" : "";
+        return Hybrid && Cores[core].Class < Cores.Max(c => c.Class) ? L.T("économe") : "";
     }
 
     public static string Summary
@@ -65,8 +65,8 @@ static class Cpu
         get
         {
             int small = Enumerable.Range(0, Cores.Count).Count(i => Kind(i) != ""), big = Cores.Count - small;
-            string kinds = small == 0 ? "" : " (" + big + (big > 1 ? " performants" : " performant") + " et " + small + (small > 1 ? " économes)" : " économe)");
-            return Name + " : " + Cores.Count + (Cores.Count > 1 ? " cœurs" : " cœur") + kinds + ", " + Cores.Sum(c => Threads(c)) + " threads.";
+            string kinds = small == 0 ? "" : " (" + L.T("{0} et {1}", L.N(big, "{0} performant", "{0} performants"), L.N(small, "{0} économe", "{0} économes")) + ")";
+            return L.T("{0} : {1}, {2}.", Name, L.N(Cores.Count, "{0} cœur", "{0} cœurs") + kinds, L.N(Cores.Sum(c => Threads(c)), "{0} thread", "{0} threads"));
         }
     }
 }

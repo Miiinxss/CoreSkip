@@ -1,0 +1,255 @@
+ (administrateur)	 (administrator)
+, dès que la protection sera active	, once protection is on
+, {0:N0} calculs justes	, {0:N0} correct calculations
+. Bloqué pour tes applications.	. Blocked for your apps.
+1 cœur sur {0}. L'appli risque d'être très lente.	1 core out of {0}. The app may be very slow.
+Accès à une zone mémoire interdite	Access to forbidden memory
+Active-la dans Réglages.	Turn it on in Settings.
+Agrandir	Maximize
+Ajouter aux favoris	Add to favorites
+Ajouter une appli	Add an app
+Ajouter une application	Add an app
+Ajouté : {0}	Added: {0}
+Ajout manuel	Added by you
+Annuler	Cancel
+Applications	Apps
+Applications et jeux	Apps and games
+Appliqué à {0} programme	Applied to {0} program
+Appliqué à {0} programmes	Applied to {0} programs
+Arrêt de sécurité : le programme a détecté une anomalie	Safety stop: the program detected a problem
+Arrêt volontaire après une erreur grave	The program stopped itself after a serious error
+Arrêter le test	Stop the test
+Aucun cœur bloqué	No core blocked
+Aucun cœur n'est bloqué pour l'instant.	No core is blocked yet.
+Aucun cœur n'est bloqué pour l'instant. Lance le test pour trouver un cœur défaillant, ou choisis-le dans Réglages. Ferme tes jeux avant : le PC peut redémarrer.	No core is blocked yet. Run the test to find a faulty core, or choose it in Settings. Close your games first: the PC may restart.
+Aucun pour l'instant. Fais un clic droit sur une appli, puis « Choisir les cœurs ».	None yet. Right-click an app, then “Choose cores”.
+Aucun thread n'est bloqué.	No thread is blocked.
+Aucun.	None.
+Aucune application ici pour l'instant.	No apps here yet.
+Aucune application ne correspond à « {0} ».	No app matches “{0}”.
+Aucune erreur	No errors
+Aucune erreur trouvée.	No errors found.
+Bloquer le cœur {0}	Block core {0}
+Certains cœurs n'ont pas pu être testés.	Some cores could not be tested.
+Chaque thread refait des calculs dont le résultat est connu, même sur les cœurs bloqués.	Each thread repeats calculations with a known result, even on blocked cores.
+Choisir les cœurs…	Choose cores…
+Choisis au moins un cœur.	Choose at least one core.
+Choisis les threads à éviter et ce qui est protégé.	Choose which threads to avoid and what is protected.
+Choisis-le dans Réglages, ou lance le test.	Choose one in Settings, or run the test.
+Clique sur un thread pour le bloquer ou le libérer. Pour éviter un cœur, bloque tous ses threads.	Click a thread to block or free it. To avoid a core, block all its threads.
+Code 0x{0:X8}, signalé par {1}	Code 0x{0:X8}, reported by {1}
+Comme Windows	Same as Windows
+CoreSkip ne sait pas quels programmes surveiller pour {0}.	CoreSkip can't tell which programs belong to {0}.
+CoreSkip s'ouvrira en administrateur au prochain démarrage.	CoreSkip will open as administrator at the next startup.
+CoreSkip s'ouvrira normalement au prochain démarrage.	CoreSkip will open normally at the next startup.
+Cœur {0}	Core {0}
+Cœur {0} : aucune erreur trouvée.	Core {0}: no errors found.
+Cœur {0}, threads {1}, {2}	Core {0}, threads {1}, {2}
+Cœurs pour {0}	Cores for {0}
+Cœurs {0}	Cores {0}
+Division par zéro	Division by zero
+Démarrer avec Windows	Start with Windows
+Démarrer en administrateur	Start as administrator
+Déplacer vers Applications et jeux	Move to Apps and games
+Déplacer vers Outils Windows	Move to Windows tools
+Déplacer vers Toujours allumées	Move to Always on
+Détail du cœur {0}	Core {0} details
+Elles se lancent sans utiliser les threads bloqués.	They run without using the blocked threads.
+En cours	Running
+En vert, les cœurs que cette appli peut utiliser. Clique pour changer.	Green cores can be used by this app. Click to change.
+Enregistre ton travail et ferme tes jeux avant de commencer : un cœur défaillant peut faire redémarrer le PC.	Save your work and close your games before you start: a faulty core can make the PC restart.
+Enregistrer	Save
+Erreur	Error
+Erreur 0x{0:X8}	Error 0x{0:X8}
+Erreur interne du programme (.NET)	Internal program error (.NET)
+Erreur interne du programme (C++)	Internal program error (C++)
+Essaie le test approfondi.	Try the thorough test.
+Et {0} de plus depuis le {1:M}.	And {0} more since {1:M}.
+Favori	Favorite
+Favoris	Favorites
+Fermer	Close
+Fichier manquant	Missing file
+Ignoré : tous ses cœurs sont bloqués	Ignored: all its cores are blocked
+Il faut laisser au moins un thread libre.	At least one thread must stay free.
+Impossible de lancer {0} : {1}	Could not start {0}: {1}
+Impossible de lire le journal de Windows : {0}	Could not read the Windows log: {0}
+Instruction que le processeur a refusée	Instruction the processor rejected
+Instruction réservée à Windows	Instruction reserved for Windows
+Jeux Steam et Epic	Steam and Epic games
+La langue changera à la prochaine ouverture de CoreSkip.	The language will change the next time CoreSkip opens.
+La protection est coupée.	Protection is off.
+Lancer	Launch
+Langue	Language
+Le PC s'est arrêté pendant le test du cœur {0}. Si tu ne l'as pas éteint toi-même, c'est un signe fort que ce cœur est instable.	The PC stopped while core {0} was being tested. If you didn't turn it off yourself, this strongly suggests that this core is unstable.
+Le cœur {0} est maintenant bloqué pour tes applications.	Core {0} is now blocked for your apps.
+Le cœur {0} fait des erreurs, et tu le bloques déjà. Remets PBO et Curve Optimizer par défaut dans le BIOS, puis reteste. S'il échoue encore, fais jouer la garantie.	Core {0} makes errors, and you already block it. Set PBO and Curve Optimizer back to default in the BIOS, then test again. If it still fails, use the warranty.
+Le cœur {0} fait des erreurs, mais il n'est pas bloqué. Bloque-le pour que tes applications l'évitent.	Core {0} makes errors but is not blocked. Block it so your apps avoid it.
+Le lanceur reste près de l'horloge. Clic droit puis Quitter pour l'arrêter.	CoreSkip stays near the clock. Right-click, then Quit to stop it.
+Le test n'a pas pu continuer : {0}	The test could not continue: {0}
+Le test n'a pas pu se faire. Ferme les autres outils qui règlent les cœurs, puis recommence.	The test could not run. Close other tools that control cores, then try again.
+Lecture d'un fichier impossible (disque ou réseau)	Could not read a file (disk or network)
+Lecture du journal de Windows…	Reading the Windows log…
+Les applications fournies avec Windows.	Apps that come with Windows.
+Les applis que Windows a vues planter ces 30 derniers jours, et pourquoi.	Apps that Windows saw crash in the last 30 days, and why.
+Les deux	Both
+Mes applications	My apps
+Modifier	Edit
+Modifier {0}	Edit {0}
+Mémoire de travail du programme saturée (pile)	The program ran out of working memory (stack)
+Mémoire du programme abîmée	Corrupted program memory
+Même celles que tu ouvres sans passer par le lanceur.	Even the ones you open without CoreSkip.
+Ne répondait plus, puis a été fermée.	Stopped responding, then was closed.
+Non testé	Not tested
+Nouveau	New
+Nouvelle application ajoutée	New app added
+Outils Windows	Windows tools
+Ouvrir	Open
+Pareil, mais seulement jusqu'à la fermeture de CoreSkip.	Same, but only until CoreSkip is closed.
+Pas ouverte	Not open
+Pas testé	Not tested yet
+Passer en administrateur maintenant	Switch to administrator now
+Performants	Performance cores
+Plantages	Crashes
+Planté	Crashed
+Plusieurs cœurs font des erreurs ({0}). Ça ressemble plus à un réglage général : remets le BIOS par défaut, sans EXPO ni PBO, puis reteste.	Several cores make errors ({0}). This looks more like a general setting: reset the BIOS to default, without EXPO or PBO, then test again.
+Point d'arrêt : le programme s'est arrêté lui-même	Breakpoint: the program stopped itself
+Processeur	Processor
+Programme Windows	Windows program
+Programmes non protégés	Programs not protected
+Protection	Protection
+Protection active	Protection on
+Protection coupée	Protection off
+Protection coupée, réglage inactif	Protection off, setting inactive
+Protection inconnue	Protection unknown
+Protection toujours active	Protection still on
+Protège aussi les programmes ouverts en admin, dès l'ouverture de Windows. Ton accord n'est demandé qu'une fois.	Also protects programs opened as admin, as soon as Windows starts. You are only asked once.
+Protéger toutes les applications	Protect all apps
+Préparation…	Preparing…
+Quitter (arrête la protection)	Quit (stops protection)
+Recherche de tes applications…	Looking for your apps…
+Rechercher	Search
+Rechercher, puis Entrée pour lancer	Search, then press Enter to launch
+Refusé par Windows ou par un anti-triche	Refused by Windows or an anti-cheat
+Relancer en admin	Restart as admin
+Retirer	Remove
+Retirer de la liste	Remove from the list
+Retirer des favoris	Remove from favorites
+Retirer {0}	Remove {0}
+Rien n'a changé : Windows n'a pas donné son accord.	Nothing changed: Windows permission was not given.
+Récentes	Recent
+Réduire	Minimize
+Réglages	Settings
+Réglages par appli	Settings per app
+Résultat faux, après {0}	Wrong result, after {0}
+S'ouvre discrètement près de l'horloge.	Opens quietly near the clock.
+Sans protection	No protection
+Seule {0} plante. Le problème vient sans doute plus de cette appli que du PC : répare-la ou réinstalle-la.	Only {0} crashes. The problem is probably this app rather than the PC: repair or reinstall it.
+Test approfondi ({0} min)	Thorough test ({0} min)
+Test arrêté : {0} cœur vérifié, aucune erreur.	Test stopped: {0} core checked, no errors.
+Test arrêté : {0} cœurs vérifiés, aucune erreur.	Test stopped: {0} cores checked, no errors.
+Test arrêté.	Test stopped.
+Test des cœurs	Core test
+Test du cœur {0} en cours. Évite d'utiliser le PC pendant ce temps.	Testing core {0}. Avoid using the PC in the meantime.
+Test rapide ({0} min)	Quick test ({0} min)
+Tester ce cœur seul (1 min)	Test this core only (1 min)
+Thread {0} : {1}	Thread {0}: {1}
+Thread {0} : {1} %	Thread {0}: {1}%
+Thread {0} bloqué	Thread {0} blocked
+Thread {0} seul	Thread {0} alone
+Thread {0}, cœur {1}	Thread {0}, core {1}
+Threads bloqués	Blocked threads
+Threads bloqués : {0}	Blocked threads: {0}
+Threads {0} bloqués	Threads {0} blocked
+Toujours allumées	Always on
+Tous	All
+Tous les cœurs disponibles : pas de réglage particulier.	All available cores: no special setting.
+Trop peu de plantages pour en tirer une conclusion.	Too few crashes to draw a conclusion.
+Type de calcul	Calculation
+Un composant n'a pas pu démarrer	A component could not start
+Un plantage a eu lieu avec la protection active : le cœur bloqué n'est sans doute pas en cause pour celui-là.	One crash happened with protection on: the blocked core is probably not the cause of that one.
+Un plantage est signalé dans le pilote graphique : mets-le à jour.	One crash is reported in the graphics driver: update it.
+Une ancienne version de CoreSkip est encore ouverte.\n\nLa fermer et ouvrir la nouvelle ? Windows va demander l'autorisation.	An older version of CoreSkip is still open.\n\nClose it and open the new one? Windows will ask for permission.
+Windows a aussi noté une erreur matérielle pendant le test.	Windows also logged a hardware error during the test.
+Windows a aussi noté {0} erreurs matérielles pendant le test.	Windows also logged {0} hardware errors during the test.
+Windows n'a noté aucun plantage.	Windows has not logged any crash.
+Windows refuse de les modifier, ils peuvent encore utiliser les threads bloqués : {0}.	Windows won't let CoreSkip change them, so they can still use the blocked threads: {0}.
+bloqué	blocked
+calcul entier	integer math
+calcul vectoriel	vector math
+calcul à virgule	floating point
+chiffrement	encryption
+compression	compression
+grands nombres	big numbers
+matrices	matrices
+mémoire cache	cache memory
+le calcul s'est bloqué	the calculation froze
+un autre programme a changé son cœur	another program changed its core
+un calcul de référence ({0}) a donné deux résultats différents. C'est déjà un signe d'instabilité.	a reference calculation ({0}) gave two different results. This is already a sign of instability.
+{0:N0} juste	{0:N0} correct
+{0:N0} justes	{0:N0} correct
+{0} : {1}	{0}: {1}
+{0} : {1}, {2}.	{0}: {1}, {2}.
+{0} ajouté aux favoris	{0} added to favorites
+{0} cœur	{0} core
+{0} cœurs	{0} cores
+{0} cœurs sur {1}. Moins de cœurs peut ralentir l'appli.	{0} cores out of {1}. Fewer cores can slow the app down.
+{0} déplacé vers {1}	{0} moved to {1}
+{0} et {1}	{0} and {1}
+{0} performant	{0} performance
+{0} performants	{0} performance
+{0} économe	{0} efficiency
+{0} économes	{0} efficiency
+économe	efficiency
+{0} plantage	{0} crash
+{0} plantages	{0} crashes
+{0} plantages ont eu lieu avec la protection active : le cœur bloqué n'est sans doute pas en cause pour ceux-là.	{0} crashes happened with protection on: the blocked core is probably not the cause of those.
+{0} plantages sont signalés dans le pilote graphique : mets-le à jour.	{0} crashes are reported in the graphics driver: update it.
+{0} processus protégés	{0} processes protected
+{0} programmes différents ont planté. Quand plusieurs sont touchés, vérifie aussi la mémoire, les pilotes et le processeur.	{0} different programs crashed. When several are affected, also check the memory, drivers and processor.
+{0} retiré des favoris	{0} removed from favorites
+{0} se lance	Starting {0}
+{0} se lance sans les threads bloqués	Starting {0} without the blocked threads
+{0} se lance, mais la protection est coupée : active-la dans Réglages.	Starting {0}, but protection is off: turn it on in Settings.
+{0} utilise tous les cœurs disponibles	{0} uses all available cores
+{0} à {1}	{0} to {1}
+{0}, dans le pilote graphique ({1}).	{0}, in the graphics driver ({1}).
+{0}, dans le programme lui-même.	{0}, in the program itself.
+{0}, dans {1}.	{0}, in {1}.
+{0}, hors de tout fichier connu.	{0}, outside any known file.
+À-coups	Bursts
+Ça ne prouve pas que tout va bien : une panne peut n'apparaître qu'après longtemps.	This doesn't prove everything is fine: a fault may only show up after a long time.
+calculs justes	correct calculations
+cœurs en erreur	cores with errors
+cœurs testés	cores tested
+temps restant	time left
+avec protection	with protection
+début du journal	log starts
+plantages	crashes
+programmes touchés	programs affected
+Installation de CoreSkip	CoreSkip Setup
+Éloigne tes applications d'un cœur de processeur défaillant.	Keeps your apps away from a faulty processor core.
+Version {0}	Version {0}
+Installé pour toi seul, dans {0}	Installed for you only, in {0}
+Raccourci sur le Bureau	Desktop shortcut
+Tes réglages actuels seront repris.	Your current settings will be kept.
+CoreSkip est ouvert : il sera fermé pendant l'installation.	CoreSkip is open: it will be closed during setup.
+Installer	Install
+Mettre à jour	Update
+Fermeture de CoreSkip…	Closing CoreSkip…
+Copie des fichiers…	Copying files…
+Création des raccourcis…	Creating shortcuts…
+CoreSkip est installé	CoreSkip is installed
+Tu le retrouves dans le menu Démarrer.	You can find it in the Start menu.
+Ouvrir CoreSkip	Open CoreSkip
+Désinstaller CoreSkip	Uninstall CoreSkip
+L'appli, ses raccourcis et le démarrage avec Windows seront retirés.	The app, its shortcuts and startup with Windows will be removed.
+Garder mes réglages	Keep my settings
+Pour les retrouver si tu réinstalles CoreSkip.	So you find them again if you reinstall CoreSkip.
+Désinstaller	Uninstall
+Suppression…	Removing…
+CoreSkip est désinstallé	CoreSkip is uninstalled
+Les programmes déjà ouverts gardent leurs cœurs jusqu'à leur fermeture.	Programs already open keep their cores until you close them.
+Ça n'a pas marché	Something went wrong
+Réessayer	Try again
+Windows n'a pas donné son accord.	Windows permission was not given.
+CoreSkip est encore ouvert. Ferme-le près de l'horloge, puis réessaie.	CoreSkip is still open. Close it near the clock, then try again.

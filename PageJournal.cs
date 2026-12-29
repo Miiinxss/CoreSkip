@@ -49,14 +49,14 @@ class Crash
     {
         get
         {
-            if (Hang) return "Ne répondait plus, puis a été fermée.";
+            if (Hang) return L.T("Ne répondait plus, puis a été fermée.");
             string s;
-            if (!causes.TryGetValue(Code, out s)) s = "Erreur 0x" + Code.ToString("X8");
-            if (InGpuDriver) return s + ", dans le pilote graphique (" + Module + ").";
+            s = causes.TryGetValue(Code, out s) ? L.T(s) : L.T("Erreur 0x{0:X8}", Code);
+            if (InGpuDriver) return L.T("{0}, dans le pilote graphique ({1}).", s, Module);
             // Ces composants signalent l'erreur, ils en sont rarement la cause.
             if (Module == "" || system.IsMatch(Module)) return s + ".";
-            if (Module.Equals("unknown", StringComparison.OrdinalIgnoreCase)) return s + ", hors de tout fichier connu.";
-            return s + (Module.Equals(App, StringComparison.OrdinalIgnoreCase) ? ", dans le programme lui-même." : ", dans " + Module + ".");
+            if (Module.Equals("unknown", StringComparison.OrdinalIgnoreCase)) return L.T("{0}, hors de tout fichier connu.", s);
+            return Module.Equals(App, StringComparison.OrdinalIgnoreCase) ? L.T("{0}, dans le programme lui-même.", s) : L.T("{0}, dans {1}.", s, Module);
         }
     }
 }
@@ -97,15 +97,15 @@ static class Journal
 
     public static string Verdict(List<Crash> all, int guarded)
     {
-        if (all.Count == 0) return "Windows n'a noté aucun plantage.";
+        if (all.Count == 0) return L.T("Windows n'a noté aucun plantage.");
         List<string> apps = all.Select(c => c.Name.ToLowerInvariant()).Distinct().ToList();
         string s;
-        if (apps.Count == 1 && all.Count >= 3) s = "Seule " + all[0].Name + " plante. Le problème vient sans doute plus de cette appli que du PC : répare-la ou réinstalle-la.";
-        else if (apps.Count >= 3) s = apps.Count + " programmes différents ont planté. Quand plusieurs sont touchés, vérifie aussi la mémoire, les pilotes et le processeur.";
-        else s = "Trop peu de plantages pour en tirer une conclusion.";
+        if (apps.Count == 1 && all.Count >= 3) s = L.T("Seule {0} plante. Le problème vient sans doute plus de cette appli que du PC : répare-la ou réinstalle-la.", all[0].Name);
+        else if (apps.Count >= 3) s = L.T("{0} programmes différents ont planté. Quand plusieurs sont touchés, vérifie aussi la mémoire, les pilotes et le processeur.", apps.Count);
+        else s = L.T("Trop peu de plantages pour en tirer une conclusion.");
         int gpu = all.Count(c => c.InGpuDriver);
-        if (gpu > 0) s += (gpu == 1 ? " Un plantage est signalé" : " " + gpu + " plantages sont signalés") + " dans le pilote graphique : mets-le à jour.";
-        if (guarded > 0) s += (guarded == 1 ? " Un plantage a" : " " + guarded + " plantages ont") + " eu lieu avec la protection active : le cœur bloqué n'est sans doute pas en cause pour " + (guarded == 1 ? "celui-là." : "ceux-là.");
+        if (gpu > 0) s += " " + L.N(gpu, "Un plantage est signalé dans le pilote graphique : mets-le à jour.", "{0} plantages sont signalés dans le pilote graphique : mets-le à jour.");
+        if (guarded > 0) s += " " + L.N(guarded, "Un plantage a eu lieu avec la protection active : le cœur bloqué n'est sans doute pas en cause pour celui-là.", "{0} plantages ont eu lieu avec la protection active : le cœur bloqué n'est sans doute pas en cause pour ceux-là.");
         return s;
     }
 }
@@ -180,7 +180,7 @@ static class GuardHistory
 class JournalPage
 {
     const int MaxRows = 5;
-    static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
+    static CultureInfo Fr { get { return L.Culture; } }
     readonly Window win;
     bool reading;
     string drawn;
@@ -205,7 +205,7 @@ class JournalPage
             DateTime since = DateTime.Now;
             string error = null;
             try { all = Journal.Read(out since); }
-            catch (Exception e) { Debug.WriteLine(e); error = "Impossible de lire le journal de Windows : " + e.Message; }
+            catch (Exception e) { Debug.WriteLine(e); error = L.T("Impossible de lire le journal de Windows : {0}", e.Message); }
             win.Dispatcher.BeginInvoke((Action)(() =>
             {
                 reading = false;
@@ -236,7 +236,7 @@ class JournalPage
     {
         StackPanel p = new StackPanel();
         DockPanel head = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        TextBlock n = new TextBlock { Text = list.Count == 1 ? "1 plantage" : list.Count + " plantages", Foreground = Res("Bad"), VerticalAlignment = VerticalAlignment.Center };
+        TextBlock n = new TextBlock { Text = L.N(list.Count, "{0} plantage", "{0} plantages"), Foreground = Res("Bad"), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(n, Dock.Right);
         head.Children.Add(n);
         head.Children.Add(new TextBlock { Text = list[0].Name, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 16, 0), ToolTip = list[0].Path == "" ? null : list[0].Path });
@@ -250,13 +250,13 @@ class JournalPage
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
             string guard = c.FromWindows ? null : GuardHistory.At(c.Time);
             Cell(row, 0, c.Time.ToString("d MMM, HH:mm", Fr), Res("Muted"));
-            Cell(row, 1, c.Why, win.Foreground).ToolTip = c.Hang ? null : "Code 0x" + c.Code.ToString("X8") + (c.Module == "" ? "" : ", signalé par " + c.Module);
-            Cell(row, 2, c.FromWindows ? "Programme Windows" : guard == null ? "Protection inconnue" : guard == "" ? "Sans protection" : "Protection active", string.IsNullOrEmpty(guard) ? Res("Muted") : Res("Ok"))
-                .ToolTip = string.IsNullOrEmpty(guard) ? null : "Threads bloqués : " + guard.Replace(",", ", ");
+            Cell(row, 1, c.Why, win.Foreground).ToolTip = c.Hang ? null : c.Module == "" ? L.T("Code 0x{0:X8}", c.Code) : L.T("Code 0x{0:X8}, signalé par {1}", c.Code, c.Module);
+            Cell(row, 2, c.FromWindows ? L.T("Programme Windows") : guard == null ? L.T("Protection inconnue") : guard == "" ? L.T("Sans protection") : L.T("Protection active"), string.IsNullOrEmpty(guard) ? Res("Muted") : Res("Ok"))
+                .ToolTip = string.IsNullOrEmpty(guard) ? null : L.T("Threads bloqués : {0}", guard.Replace(",", ", "));
             p.Children.Add(row);
         }
         if (list.Count > MaxRows)
-            p.Children.Add(new TextBlock { Text = "Et " + (list.Count - MaxRows) + " de plus depuis le " + list.Last().Time.ToString("d MMMM", Fr) + ".", FontSize = 13, Foreground = Res("Muted") });
+            p.Children.Add(new TextBlock { Text = L.T("Et {0} de plus depuis le {1:M}.", list.Count - MaxRows, list.Last().Time), FontSize = 13, Foreground = Res("Muted") });
         return new Border { Child = p, Style = (Style)win.FindResource("Panel") };
     }
 

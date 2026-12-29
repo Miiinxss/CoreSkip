@@ -19,6 +19,7 @@ Il a été créé pour un PC dont le cœur 6 était suspect, et s'appelait « La
 - **Les range** en trois groupes : toujours allumées (Discord, Steam…), applications et jeux, outils Windows. Un clic droit permet de les déplacer. Tu peux aussi avoir des favoris et retrouver les applis récentes. Les jeux Steam ont leur jaquette.
 - **Teste chaque cœur, thread par thread**, avec huit types de calculs dont le résultat est connu. Compte 3 ou 25 minutes environ sur 8 cœurs. S'il trouve un seul cœur en erreur, il propose de le bloquer.
 - **Liste les plantages** des 30 derniers jours, avec leur cause probable et si la protection était active.
+- **Parle français et anglais**, selon la langue de Windows ou ton choix dans Réglages.
 - **Reste discret** près de l'horloge et peut démarrer avec Windows, en administrateur si tu veux.
 
 ### Test des cœurs
@@ -43,19 +44,29 @@ Windows garde une trace des programmes qui plantent. Cette page la traduit en ph
 
 ## Installation
 
-Il faut Windows 64 bits avec .NET Framework 4.6 ou plus récent, déjà présent dans Windows 10 et 11. Rien d'autre à installer : le lanceur se compile avec l'outil fourni par Windows.
+Il faut Windows 64 bits avec .NET Framework 4.6 ou plus récent, déjà présent dans Windows 10 et 11.
 
-1. Clique sur **Code > Download ZIP**, puis extrais le dossier.
-2. Ouvre un terminal dans ce dossier et lance :
+1. Télécharge [CoreSkip-Setup.exe](https://github.com/Miiinxss/CoreSkip/releases/latest/download/CoreSkip-Setup.exe) et ouvre-le.
+2. Clique sur **Installer**, puis sur **Ouvrir CoreSkip**.
+3. Lance le test des cœurs pour trouver le cœur en erreur, ou choisis toi-même les threads à bloquer dans Réglages.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\compiler.ps1
-   ```
+![L'installateur](captures/installation.png)
 
-3. Ouvre `CoreSkip.exe`.
-4. Lance le test des cœurs pour trouver le cœur en erreur, ou choisis toi-même les threads à bloquer dans Réglages.
+CoreSkip s'installe pour toi seul, sans droits d'administrateur. Il se désinstalle depuis les paramètres de Windows, et tu peux garder tes réglages. L'installateur n'est pas signé : Windows peut afficher un avertissement à la première ouverture.
 
-Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
+### Le fabriquer soi-même
+
+Clique sur **Code > Download ZIP**, extrais le dossier, puis lance dans un terminal ouvert dans ce dossier :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\compiler.ps1
+```
+
+Tu obtiens `CoreSkip.exe`, qui marche aussi sans installation, et `CoreSkip-Setup.exe`. Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
+
+### Ajouter une langue
+
+L'appli existe en français et en anglais. Pour une autre langue, copie `langues/en.lang` sous le nom `es.lang`, `de.lang`… et remplace le texte après la tabulation sur chaque ligne. Garde les `{0}` tels quels, puis relance `compiler.ps1`.
 
 ## Limites à connaître
 
@@ -83,6 +94,8 @@ Les réglages sont enregistrés dans des fichiers `.txt` à côté du programme.
 | `Processeur.cs` | Détection des cœurs |
 | `Regles.cs` | Cœurs choisis pour chaque appli |
 | `Demarrage.cs` | Démarrage en administrateur |
-| `compiler.ps1` | Fabrique `CoreSkip.exe` |
+| `Langue.cs`, `langues/` | Traductions |
+| `installateur/` | Installation et désinstallation |
+| `compiler.ps1` | Fabrique `CoreSkip.exe` et `CoreSkip-Setup.exe` |
 
 Le code a été écrit avec l'aide de Claude, l'IA d'Anthropic.

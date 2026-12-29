@@ -89,13 +89,12 @@ class MainWindow
     public MainWindow(bool trialMode)
     {
         trial = trialMode;
-        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Fenetre.xaml"))
-            Win = (Window)XamlReader.Load(s);
+        Win = L.LoadWindow("Fenetre.xaml");
         System.Drawing.Icon exeIcon = System.Drawing.Icon.ExtractAssociatedIcon(Program.ExePath);
         ImageSource logo = Imaging.CreateBitmapSourceFromHIcon(exeIcon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
         Win.Icon = logo;
         Get<Image>("Logo").Source = logo;
-        if (Launcher.IsAdmin) { Win.Title += " (administrateur)"; Get<StackPanel>("RowAdmin").Visibility = Visibility.Collapsed; }
+        if (Launcher.IsAdmin) { Win.Title += L.T(" (administrateur)"); Get<StackPanel>("RowAdmin").Visibility = Visibility.Collapsed; }
 
         // Fenetre
         Get<Button>("BtnMin").Click += delegate { Win.WindowState = WindowState.Minimized; };
@@ -155,12 +154,13 @@ class MainWindow
         Get<Button>("BtnAdd").Click += delegate { AddManual(); };
 
         // Reglages
+        BuildLanguages();
         BuildThreads();
         testPage = new TestPage(Win, BlockThreads);
         if (!trial && Config.FirstRun)
         {
             Get<RadioButton>("NavTest").IsChecked = true;
-            Get<TextBlock>("TestStatus").Text = "Aucun cœur n'est bloqué pour l'instant. Lance le test pour trouver un cœur défaillant, ou choisis-le dans Réglages. Ferme tes jeux avant : le PC peut redémarrer.";
+            Get<TextBlock>("TestStatus").Text = L.T("Aucun cœur n'est bloqué pour l'instant. Lance le test pour trouver un cœur défaillant, ou choisis-le dans Réglages. Ferme tes jeux avant : le PC peut redémarrer.");
         }
         Get<TextBlock>("CpuText").Text = Cpu.Summary;
         rulesUi = new RulesUi(Win, Toast);
@@ -196,10 +196,10 @@ class MainWindow
                 bool on = adminStart.IsChecked == true;
                 SetAdminStart(on, ok =>
                 {
-                    if (!ok) { Toast("Rien n'a changé : Windows n'a pas donné son accord."); return; }
+                    if (!ok) { Toast(L.T("Rien n'a changé : Windows n'a pas donné son accord.")); return; }
                     SetStartup(!on); // la tache remplace le demarrage normal
                     startup.IsChecked = true;
-                    Toast(on ? "Le lanceur s'ouvrira en administrateur au prochain démarrage." : "Le lanceur s'ouvrira normalement au prochain démarrage.");
+                    Toast(on ? L.T("CoreSkip s'ouvrira en administrateur au prochain démarrage.") : L.T("CoreSkip s'ouvrira normalement au prochain démarrage."));
                 });
             };
         }
@@ -219,8 +219,8 @@ class MainWindow
         if (!trial)
         {
             Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Ouvrir", null, delegate { Show(); });
-            menu.Items.Add("Quitter (arrête la protection)", null, delegate { quitting = true; Win.Close(); });
+            menu.Items.Add(L.T("Ouvrir"), null, delegate { Show(); });
+            menu.Items.Add(L.T("Quitter (arrête la protection)"), null, delegate { quitting = true; Win.Close(); });
             tray = new Forms.NotifyIcon { Icon = exeIcon, Text = "CoreSkip", ContextMenuStrip = menu, Visible = true };
             tray.DoubleClick += delegate { Show(); };
         }
@@ -230,6 +230,7 @@ class MainWindow
         IntPtr handle = new WindowInteropHelper(Win).EnsureHandle();
         HwndSource.FromHwnd(handle).AddHook(Hook);
         Program.ChangeWindowMessageFilterEx(handle, Program.ShowMessage, 1, IntPtr.Zero);
+        Program.ChangeWindowMessageFilterEx(handle, Program.QuitMessage, 1, IntPtr.Zero);
         int round = 2;
         DwmSetWindowAttribute(handle, 33, ref round, 4); // coins arrondis de Windows 11
 
@@ -242,8 +243,38 @@ class MainWindow
     IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
     {
         if (msg == Program.ShowMessage && !trial) Show();
+        if (msg == Program.QuitMessage && !trial) Quit(); // demande de l'installateur
         return IntPtr.Zero;
     }
+
+    void Quit() { quitting = true; Win.Close(); }
+
+    // Langue : un bouton par choix. L'appli se rouvre dans la nouvelle langue.
+    void BuildLanguages()
+    {
+        foreach (string code in new[] { "" }.Concat(L.Codes))
+        {
+            string c = code;
+            RadioButton b = new RadioButton { Style = (Style)Win.FindResource("CoreKey"), GroupName = "langue", Height = 36, MinWidth = 144, Margin = new Thickness(0, 0, 8, 0),
+                Content = c == "" ? L.T("Comme Windows") : L.NameOf(c), IsChecked = Config.Language == c };
+            b.Click += delegate
+            {
+                if (Config.Language == c) return;
+                Config.Language = c;
+                Config.SaveLanguage();
+                string before = L.Code;
+                L.Use(c);
+                string now = L.Code;
+                L.Use(before);
+                if (now == before) return;
+                if (testPage.Running) { Toast(L.T("La langue changera à la prochaine ouverture de CoreSkip.")); return; }
+                if (!trial && Program.Reopen()) Quit();
+            };
+            Get<StackPanel>("LanguageRow").Children.Add(b);
+        }
+    }
+
+    public void ShowSettings() { Get<RadioButton>("NavSettings").IsChecked = true; }
 
     public void Show()
     {
@@ -356,8 +387,8 @@ class MainWindow
         if (added.Count > 0)
         {
             string names = string.Join(", ", added.Take(5));
-            if (Win.IsVisible) Toast("Ajouté : " + names);
-            else if (tray != null) tray.ShowBalloonTip(4000, "Nouvelle application ajoutée", names, Forms.ToolTipIcon.Info);
+            if (Win.IsVisible) Toast(L.T("Ajouté : {0}", names));
+            else if (tray != null) tray.ShowBalloonTip(4000, L.T("Nouvelle application ajoutée"), names, Forms.ToolTipIcon.Info);
         }
         if (changed) Fill();
     }
@@ -372,11 +403,11 @@ class MainWindow
         Get<DockPanel>("SearchRow").Visibility = settings || testing || journal ? Visibility.Collapsed : Visibility.Visible;
         Get<Button>("BtnAdd").Visibility = windows ? Visibility.Collapsed : Visibility.Visible;
         Get<TextBlock>("HeadWindows").Visibility = searching ? Visibility.Visible : Visibility.Collapsed; // sinon repete le titre de la page
-        Get<TextBlock>("PageTitle").Text = settings ? "Réglages" : testing ? "Test des cœurs" : journal ? "Plantages" : windows ? "Outils Windows" : "Mes applications";
-        Get<TextBlock>("PageNote").Text = settings ? "Choisis les threads à éviter et ce qui est protégé."
+        Get<TextBlock>("PageTitle").Text = L.T(settings ? "Réglages" : testing ? "Test des cœurs" : journal ? "Plantages" : windows ? "Outils Windows" : "Mes applications");
+        Get<TextBlock>("PageNote").Text = L.T(settings ? "Choisis les threads à éviter et ce qui est protégé."
             : testing ? "Chaque thread refait des calculs dont le résultat est connu, même sur les cœurs bloqués."
             : journal ? "Les applis que Windows a vues planter ces 30 derniers jours, et pourquoi."
-            : windows ? "Les applications fournies avec Windows." : Config.Excluded.Count == 0 ? "Aucun cœur n'est bloqué pour l'instant." : "Elles se lancent sans utiliser les threads bloqués.";
+            : windows ? "Les applications fournies avec Windows." : Config.Excluded.Count == 0 ? "Aucun cœur n'est bloqué pour l'instant." : "Elles se lancent sans utiliser les threads bloqués.");
         Get<ScrollViewer>("PageSettings").Visibility = settings && !searching ? Visibility.Visible : Visibility.Collapsed;
         Get<ScrollViewer>("PageTest").Visibility = testing && !searching ? Visibility.Visible : Visibility.Collapsed;
         Get<ScrollViewer>("PageJournal").Visibility = journal && !searching ? Visibility.Visible : Visibility.Collapsed;
@@ -403,8 +434,8 @@ class MainWindow
         Section("SecWindows", "ListWindows", tools);
         TextBlock empty = Get<TextBlock>("Empty");
         empty.Visibility = on.Count + mine.Count + tools.Count + games.Count + favs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        empty.Text = !scanned ? "Recherche de tes applications…"
-            : searching ? "Aucune application ne correspond à « " + q + " »." : "Aucune application ici pour l'instant.";
+        empty.Text = !scanned ? L.T("Recherche de tes applications…")
+            : searching ? L.T("Aucune application ne correspond à « {0} ».", q) : L.T("Aucune application ici pour l'instant.");
     }
 
     Tile NewTile(AppEntry a)
@@ -415,7 +446,7 @@ class MainWindow
         return new Tile
         {
             App = a, Name = a.Name, Icon = icons[a.Target], Cover = cover, Fav = Config.Favorites.Contains(a.Target),
-            Tip = (a.Source == "Windows" ? a.Name : a.Name + " (" + a.Source + ")") + (rule == null ? "" : "\n" + rule.CoresText),
+            Tip = (a.Source == "Windows" ? a.Name : a.Name + " (" + L.T(a.Source) + ")") + (rule == null ? "" : "\n" + rule.CoresText),
             NewBadge = fresh.Contains(a.Target) ? Visibility.Visible : Visibility.Collapsed
         };
     }
@@ -460,7 +491,7 @@ class MainWindow
             foreach (ThreadProgress p in c.Progress)
             {
                 ToggleButton key = new ToggleButton { Style = (Style)Win.FindResource("ThreadKey"), Content = p.Cpu.ToString(), Tag = p.Cpu };
-                System.Windows.Automation.AutomationProperties.SetName(key, "Thread " + p.Cpu + ", cœur " + c.Core);
+                System.Windows.Automation.AutomationProperties.SetName(key, L.T("Thread {0}, cœur {1}", p.Cpu, c.Core));
                 key.IsChecked = Config.Excluded.Contains(p.Cpu);
                 key.Click += delegate { ApplyThreads(key); };
                 keys.Children.Add(key);
@@ -468,7 +499,7 @@ class MainWindow
             }
             StackPanel box = new StackPanel();
             StackPanel name = new StackPanel { Orientation = Orientation.Horizontal };
-            name.Children.Add(new TextBlock { Text = "Cœur " + c.Core, FontSize = 15, FontWeight = FontWeights.SemiBold });
+            name.Children.Add(new TextBlock { Text = L.T("Cœur {0}", c.Core), FontSize = 15, FontWeight = FontWeights.SemiBold });
             name.Children.Add(new TextBlock { Text = Cpu.Kind(c.Core), FontSize = 12, Foreground = Res("Muted"), Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom });
             box.Children.Add(name);
             box.Children.Add(keys);
@@ -494,7 +525,7 @@ class MainWindow
             syncing = true;
             changed.IsChecked = !changed.IsChecked;
             syncing = false;
-            Toast("Il faut laisser au moins un thread libre.");
+            Toast(L.T("Il faut laisser au moins un thread libre."));
             return;
         }
         Affinity.Restore();
@@ -509,7 +540,7 @@ class MainWindow
     {
         bool none = Config.Excluded.Count == 0;
         Get<System.Windows.Shapes.Ellipse>("StateDot").Fill = Res(!Config.Guard ? "Bad" : none ? "Muted" : "Ok");
-        Get<TextBlock>("StateText").Text = !Config.Guard ? "Protection coupée" : none ? "Aucun cœur bloqué" : "Protection active";
+        Get<TextBlock>("StateText").Text = L.T(!Config.Guard ? "Protection coupée" : none ? "Aucun cœur bloqué" : "Protection active");
         if (!Win.IsVisible) return;
         double[] load = CpuLoad.Read();
         for (int i = 0; i < meterFill.Count; i++)
@@ -518,19 +549,19 @@ class MainWindow
             bool blocked = Config.Excluded.Contains(t);
             double used = t < load.Length ? load[t] : 0;
             meterCell[i].Background = blocked ? new SolidColorBrush(Color.FromRgb(0x4A, 0x20, 0x1D)) : Res("Line");
-            meterCell[i].ToolTip = "Thread " + t + " : " + (int)(used * 100) + " %" + (blocked ? " (bloqué)" : "");
+            meterCell[i].ToolTip = L.T("Thread {0} : {1} %", t, (int)(used * 100)) + (blocked ? " (" + L.T("bloqué") + ")" : "");
             meterFill[i].Background = Res(blocked ? "Bad" : "Ok");
             meterFill[i].BeginAnimation(FrameworkElement.HeightProperty,
                 new DoubleAnimation(Math.Max(2, used * 26), TimeSpan.FromMilliseconds(400)));
         }
         string list = string.Join(", ", Config.Excluded);
-        Get<TextBlock>("MeterText").Text = !Config.Guard ? "Active-la dans Réglages." : none ? "Choisis-le dans Réglages, ou lance le test." : (Config.Excluded.Count > 1 ? "Threads " + list + " bloqués" : "Thread " + list + " bloqué")
-            + "\n" + Affinity.ProtectedCount + " processus protégés";
+        Get<TextBlock>("MeterText").Text = !Config.Guard ? L.T("Active-la dans Réglages.") : none ? L.T("Choisis-le dans Réglages, ou lance le test.") : L.T(Config.Excluded.Count > 1 ? "Threads {0} bloqués" : "Thread {0} bloqué", list)
+            + "\n" + L.T("{0} processus protégés", Affinity.ProtectedCount);
         rulesUi.Tick();
         List<string> refused = Affinity.Refused;
-        Get<TextBlock>("RefusedText").Text = !Config.Guard ? "La protection est coupée."
-            : none ? "Aucun thread n'est bloqué." : refused.Count == 0 ? "Aucun."
-            : "Windows refuse de les modifier, ils peuvent encore utiliser les threads bloqués : " + string.Join(", ", refused) + ".";
+        Get<TextBlock>("RefusedText").Text = !Config.Guard ? L.T("La protection est coupée.")
+            : none ? L.T("Aucun thread n'est bloqué.") : refused.Count == 0 ? L.T("Aucun.")
+            : L.T("Windows refuse de les modifier, ils peuvent encore utiliser les threads bloqués : {0}.", string.Join(", ", refused));
     }
 
     void Toast(string text)
@@ -553,8 +584,8 @@ class MainWindow
         {
             Launcher.Launch(a.Target);
             Toast(!Config.Guard && Config.Excluded.Count > 0 && (Launcher.IsAdmin || a.Source != "Ajout manuel")
-                ? a.Name + " se lance, mais la protection est coupée : active-la dans Réglages."
-                : a.Name + (Config.Excluded.Count == 0 ? " se lance" : " se lance sans les threads bloqués"));
+                ? L.T("{0} se lance, mais la protection est coupée : active-la dans Réglages.", a.Name)
+                : L.T(Config.Excluded.Count == 0 ? "{0} se lance" : "{0} se lance sans les threads bloqués", a.Name));
             fresh.Remove(a.Target);
             Config.Recent.Remove(a.Target);
             Config.Recent.Insert(0, a.Target);
@@ -562,7 +593,7 @@ class MainWindow
             Config.Save();
             Fill();
         }
-        catch (Exception e) { Toast("Impossible de lancer " + a.Name + " : " + e.Message); }
+        catch (Exception e) { Toast(L.T("Impossible de lancer {0} : {1}", a.Name, e.Message)); }
     }
 
     void OpenMenu(AppEntry a, UIElement target)
@@ -586,7 +617,7 @@ class MainWindow
 
     static void AddItem(ContextMenu m, string text, Action action)
     {
-        MenuItem i = new MenuItem { Header = text };
+        MenuItem i = new MenuItem { Header = L.T(text) };
         i.Click += delegate { action(); };
         m.Items.Add(i);
     }
@@ -596,12 +627,12 @@ class MainWindow
         Config.Moved[a.Target] = c;
         Config.Save();
         Fill();
-        Toast(a.Name + " déplacé vers " + (c == Category.ToujoursAllumee ? "Toujours allumées" : c == Category.MesApplis ? "Applications et jeux" : "Outils Windows"));
+        Toast(L.T("{0} déplacé vers {1}", a.Name, L.T(c == Category.ToujoursAllumee ? "Toujours allumées" : c == Category.MesApplis ? "Applications et jeux" : "Outils Windows")));
     }
 
     void AddManual()
     {
-        OpenFileDialog d = new OpenFileDialog { Filter = "Applications|*.exe;*.lnk;*.bat", Title = "Ajouter une application", DereferenceLinks = false };
+        OpenFileDialog d = new OpenFileDialog { Filter = L.T("Applications") + "|*.exe;*.lnk;*.bat", Title = L.T("Ajouter une application"), DereferenceLinks = false };
         if (d.ShowDialog(Win) != true || Config.Manual.Contains(d.FileName)) return;
         Config.Manual = new List<string>(Config.Manual) { d.FileName };
         Config.Save();
@@ -631,7 +662,7 @@ class MainWindow
         if (!removed) Config.Favorites.Add(a.Target);
         Config.Save();
         Fill();
-        Toast(a.Name + (removed ? " retiré des favoris" : " ajouté aux favoris"));
+        Toast(L.T(removed ? "{0} retiré des favoris" : "{0} ajouté aux favoris", a.Name));
     }
 
     void SetStartup(bool on)
@@ -647,7 +678,7 @@ class MainWindow
         {
             e.Cancel = true;
             Win.Hide();
-            tray.ShowBalloonTip(3000, "Protection toujours active", "Le lanceur reste près de l'horloge. Clic droit puis Quitter pour l'arrêter.", Forms.ToolTipIcon.Info);
+            tray.ShowBalloonTip(3000, L.T("Protection toujours active"), L.T("Le lanceur reste près de l'horloge. Clic droit puis Quitter pour l'arrêter."), Forms.ToolTipIcon.Info);
             return;
         }
         testPage.Stop();
@@ -663,6 +694,7 @@ static class Program
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern bool ChangeWindowMessageFilterEx(IntPtr h, int msg, int action, IntPtr info);
     public static readonly int ShowMessage = RegisterWindowMessage("CoreSkip_Show");
+    public static readonly int QuitMessage = RegisterWindowMessage("CoreSkip_Quit");
     public static readonly string ExePath = Assembly.GetExecutingAssembly().Location;
     // Le fichier ouvert par l'utilisateur, meme quand c'est la copie de Program Files qui tourne.
     public static string HomeExe
@@ -692,6 +724,14 @@ static class Program
             return true;
         }
         catch (Win32Exception) { return false; } // demande refusee
+    }
+
+    // Rouvre l'appli avec les memes droits, une fois celle-ci fermee.
+    public static bool Reopen()
+    {
+        string args = "--apres " + Process.GetCurrentProcess().Id + " --reglages --dossier \"" + Config.Dir.TrimEnd('\\') + "\"";
+        try { using (Process.Start(new ProcessStartInfo(ExePath, args) { UseShellExecute = false })) { } return true; }
+        catch (Win32Exception) { return false; }
     }
 
     static IEnumerable<Process> OtherInstances()
@@ -736,6 +776,11 @@ static class Program
             return;
         }
 
+        int after = Array.IndexOf(args, "--apres"), pid;
+        if (after >= 0 && after + 1 < args.Length && int.TryParse(args[after + 1], out pid))
+            try { using (Process p = Process.GetProcessById(pid)) p.WaitForExit(10000); }
+            catch (ArgumentException) { } // deja fermee
+
         bool trial = args.Contains("--essai");
         if (args.Contains("--remplacer"))
             foreach (Process p in OtherInstances())
@@ -747,7 +792,7 @@ static class Program
         if (!trial && (OldNameRunning || !TakeInstance()))
         {
             if (!OldVersionRunning()) PostMessage((IntPtr)0xFFFF, ShowMessage, IntPtr.Zero, IntPtr.Zero); // montre la fenetre deja ouverte
-            else if (MessageBox.Show("Une ancienne version de CoreSkip est encore ouverte.\n\nLa fermer et ouvrir la nouvelle ? Windows va demander l'autorisation.",
+            else if (MessageBox.Show(L.T("Une ancienne version de CoreSkip est encore ouverte.\n\nLa fermer et ouvrir la nouvelle ? Windows va demander l'autorisation."),
                 Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) RestartAsAdmin();
             return;
         }
@@ -755,6 +800,7 @@ static class Program
         if (!trial) AdminStart.RefreshCopy();
         Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         MainWindow w = new MainWindow(trial);
+        if (args.Contains("--reglages")) w.ShowSettings();
         if (!args.Contains("--cache")) w.Show();
         app.Run();
         ReleaseInstance();

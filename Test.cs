@@ -119,7 +119,7 @@ static class Calc
     public static ulong Reference(int kind)
     {
         ulong first = Run(kind);
-        if (Run(kind) != first) throw new InvalidOperationException("un calcul de référence (" + Names[kind] + ") a donné deux résultats différents. C'est déjà un signe d'instabilité.");
+        if (Run(kind) != first) throw new InvalidOperationException(L.T("un calcul de référence ({0}) a donné deux résultats différents. C'est déjà un signe d'instabilité.", L.T(Names[kind])));
         return first;
     }
 
@@ -323,14 +323,14 @@ class CoreTest
         p.Dispose();
 
         if (Stopped) { r.Reset(); return; }
-        if (!ended) { r.State = CoreState.Plante; r.Detail = "le calcul s'est bloqué"; }
+        if (!ended) { r.State = CoreState.Plante; r.Detail = L.T("le calcul s'est bloqué"); }
         else if (code == CoreWorker.Ok) r.State = CoreState.Bon;
         else if (code == CoreWorker.WrongResult)
         {
-            r.Detail = string.Join(" et ", r.Progress.Where(t => t.Bad >= 0).Select(t => "thread " + t.Cpu + " (" + Calc.Names[t.Bad] + ")"));
+            r.Detail = string.Join(", ", r.Progress.Where(t => t.Bad >= 0).Select(t => "thread " + t.Cpu + " (" + L.T(Calc.Names[t.Bad]) + ")"));
             r.State = CoreState.Erreur;
         }
-        else if (code == CoreWorker.WrongCore) { r.State = CoreState.Invalide; r.Detail = "un autre programme a changé son cœur"; }
+        else if (code == CoreWorker.WrongCore) { r.State = CoreState.Invalide; r.Detail = L.T("un autre programme a changé son cœur"); }
         else { r.State = CoreState.Plante; r.Detail = "code 0x" + code.ToString("X8"); }
     }
 
@@ -390,20 +390,20 @@ class CoreTest
     {
         List<CoreResult> bad = t.Results.Where(r => r.Failed).ToList(), good = t.Results.Where(r => r.State == CoreState.Bon).ToList();
         string names = string.Join(", ", bad.Select(r => r.Core)), s;
-        if (bad.Count == 0 && good.Count == 0) return t.Stopped ? "Test arrêté." : "Le test n'a pas pu se faire. Ferme les autres outils qui règlent les cœurs, puis recommence.";
+        if (bad.Count == 0 && good.Count == 0) return t.Stopped ? L.T("Test arrêté.") : L.T("Le test n'a pas pu se faire. Ferme les autres outils qui règlent les cœurs, puis recommence.");
         if (bad.Count == 0)
-            s = (t.Stopped ? "Test arrêté : " + good.Count + (good.Count > 1 ? " cœurs vérifiés" : " cœur vérifié") + ", aucune erreur."
-                    : t.Results.Count == 1 ? "Cœur " + good[0].Core + " : aucune erreur trouvée." : "Aucune erreur trouvée.")
-                + " Ça ne prouve pas que tout va bien : une panne peut n'apparaître qu'après longtemps."
-                + (t.Seconds < 180 ? " Essaie le test approfondi." : "");
+            s = (t.Stopped ? L.N(good.Count, "Test arrêté : {0} cœur vérifié, aucune erreur.", "Test arrêté : {0} cœurs vérifiés, aucune erreur.")
+                    : t.Results.Count == 1 ? L.T("Cœur {0} : aucune erreur trouvée.", good[0].Core) : L.T("Aucune erreur trouvée."))
+                + " " + L.T("Ça ne prouve pas que tout va bien : une panne peut n'apparaître qu'après longtemps.")
+                + (t.Seconds < 180 ? " " + L.T("Essaie le test approfondi.") : "");
         else if (bad.Count == 1 && (bad[0].Mask & ~blocked) == 0)
-            s = "Le cœur " + names + " fait des erreurs, et tu le bloques déjà. Remets PBO et Curve Optimizer par défaut dans le BIOS, puis reteste. S'il échoue encore, fais jouer la garantie.";
+            s = L.T("Le cœur {0} fait des erreurs, et tu le bloques déjà. Remets PBO et Curve Optimizer par défaut dans le BIOS, puis reteste. S'il échoue encore, fais jouer la garantie.", names);
         else if (bad.Count == 1)
-            s = "Le cœur " + names + " fait des erreurs, mais il n'est pas bloqué. Bloque-le pour que tes applications l'évitent.";
+            s = L.T("Le cœur {0} fait des erreurs, mais il n'est pas bloqué. Bloque-le pour que tes applications l'évitent.", names);
         else
-            s = "Plusieurs cœurs font des erreurs (" + names + "). Ça ressemble plus à un réglage général : remets le BIOS par défaut, sans EXPO ni PBO, puis reteste.";
-        if (t.Results.Any(r => r.State == CoreState.Invalide)) s += " Certains cœurs n'ont pas pu être testés.";
-        if (t.HardwareErrors > 0) s += " Windows a aussi noté " + t.HardwareErrors + " erreur(s) matérielle(s) pendant le test.";
+            s = L.T("Plusieurs cœurs font des erreurs ({0}). Ça ressemble plus à un réglage général : remets le BIOS par défaut, sans EXPO ni PBO, puis reteste.", names);
+        if (t.Results.Any(r => r.State == CoreState.Invalide)) s += " " + L.T("Certains cœurs n'ont pas pu être testés.");
+        if (t.HardwareErrors > 0) s += " " + L.N(t.HardwareErrors, "Windows a aussi noté une erreur matérielle pendant le test.", "Windows a aussi noté {0} erreurs matérielles pendant le test.");
         return s;
     }
 }

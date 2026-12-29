@@ -14,7 +14,7 @@ using System.Threading;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("CoreSkip")]
-[assembly: AssemblyVersion("2.6.0.0")]
+[assembly: AssemblyVersion("2.7.0.0")]
 
 // ---------------------------------------------------------------- Reglages
 static class Config
@@ -34,6 +34,7 @@ static class Config
     static readonly string FileFavorites = Path.Combine(Dir, "favoris.txt");
     static readonly string FileRecent = Path.Combine(Dir, "recentes.txt");
     static readonly string FileRules = Path.Combine(Dir, "regles.txt");
+    static readonly string FileLanguage = Path.Combine(Dir, "langue.txt"); // a part : l'installateur l'ecrit avant la premiere ouverture
     static readonly string FileKnown = Path.Combine(Dir, "apps-connues.txt");
 
     public static List<int> Excluded = new List<int>(); // rien de bloque tant que l'utilisateur n'a pas choisi
@@ -45,8 +46,18 @@ static class Config
     public static Dictionary<string, Category> Moved = new Dictionary<string, Category>(); // choix faits au clic droit
     public static HashSet<string> Known; // null au tout premier lancement
 
+    public static string Language = ""; // vide = comme Windows
+    public static void SaveLanguage()
+    {
+        try { File.WriteAllText(FileLanguage, Language); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
     public static void Load()
     {
+        Language = ReadLines(FileLanguage).Select(l => l.Trim()).FirstOrDefault(l => L.Codes.Contains(l)) ?? "";
+        L.Use(Language);
         FirstRun = !File.Exists(FileSettings);
         bool sameCpu = true;
         foreach (string line in ReadLines(FileSettings))
@@ -347,7 +358,7 @@ static class Scanner
 
     static void Add(Dictionary<string, AppEntry> d, string name, string target, string icon, string source)
     {
-        if (string.IsNullOrWhiteSpace(name) || d.ContainsKey(name)) return;
+        if (string.IsNullOrWhiteSpace(name) || name == "CoreSkip" || d.ContainsKey(name)) return;
         d[name] = new AppEntry { Name = name, Target = target, IconPath = icon, Source = source };
     }
 

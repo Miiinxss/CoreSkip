@@ -122,12 +122,12 @@ class AppRule
             {
                 int j = i;
                 while (j + 1 < c.Count && c[j + 1] == c[j] + 1) j++;
-                if (j - i >= 2) parts.Add(c[i] + " à " + c[j]);
+                if (j - i >= 2) parts.Add(L.T("{0} à {1}", c[i], c[j]));
                 else for (int k = i; k <= j; k++) parts.Add(c[k].ToString());
                 i = j + 1;
             }
-            string list = parts.Count < 2 ? string.Join("", parts) : string.Join(", ", parts.Take(parts.Count - 1)) + " et " + parts.Last();
-            return (c.Count > 1 ? "Cœurs " : "Cœur ") + list;
+            string list = parts.Count < 2 ? string.Join("", parts) : L.T("{0} et {1}", string.Join(", ", parts.Take(parts.Count - 1)), parts.Last());
+            return L.T(c.Count > 1 ? "Cœurs {0}" : "Cœur {0}", list);
         }
     }
 
@@ -135,10 +135,10 @@ class AppRule
     {
         get
         {
-            if (!Config.Guard) return "Protection coupée, réglage inactif";
-            if ((Mask & ~Config.ExcludedMask) == 0) return "Ignoré : tous ses cœurs sont bloqués";
-            if (Refused > 0 && Applied == 0) return "Refusé par Windows ou par un anti-triche";
-            return Applied == 0 ? "Pas ouverte" : "Appliqué à " + Applied + (Applied > 1 ? " programmes" : " programme");
+            if (!Config.Guard) return L.T("Protection coupée, réglage inactif");
+            if ((Mask & ~Config.ExcludedMask) == 0) return L.T("Ignoré : tous ses cœurs sont bloqués");
+            if (Refused > 0 && Applied == 0) return L.T("Refusé par Windows ou par un anti-triche");
+            return Applied == 0 ? L.T("Pas ouverte") : L.N(Applied, "Appliqué à {0} programme", "Appliqué à {0} programmes");
         }
     }
 }
@@ -184,7 +184,7 @@ class RulesUi
         AppRule r = Config.Rules.FirstOrDefault(x => x.Target == a.Target);
         string match = r != null ? r.Match : AppRule.MatchFor(a);
         if (r == null) r = Config.Rules.FirstOrDefault(x => x.Match == match); // deux raccourcis du meme programme partagent leur reglage
-        if (match == null) { toast("CoreSkip ne sait pas quels programmes surveiller pour " + a.Name + "."); return; }
+        if (match == null) { toast(L.T("CoreSkip ne sait pas quels programmes surveiller pour {0}.", a.Name)); return; }
         Open(r ?? new AppRule { Target = a.Target, Name = a.Name, Match = match });
     }
 
@@ -192,16 +192,16 @@ class RulesUi
     {
         editing = r;
         back = Keyboard.FocusedElement;
-        Get<TextBlock>("RuleTitle").Text = "Cœurs pour " + r.Name;
+        Get<TextBlock>("RuleTitle").Text = L.T("Cœurs pour {0}", r.Name);
         foreach (ToggleButton k in keys)
         {
             ulong core = Cpu.Cores[(int)k.Tag].Mask;
             bool blocked = (core & ~Config.ExcludedMask) == 0;
             k.IsEnabled = !blocked;
             k.IsChecked = !blocked && (r.Threads.Count == 0 || (r.Mask & core) != 0);
-            string kind = blocked ? "bloqué" : Cpu.Kind((int)k.Tag);
-            k.Content = "Cœur " + k.Tag + (kind == "" ? "" : "\n" + kind);
-            AutomationProperties.SetName(k, "Cœur " + k.Tag + (kind == "" ? "" : ", " + kind));
+            string kind = blocked ? L.T("bloqué") : Cpu.Kind((int)k.Tag);
+            k.Content = L.T("Cœur {0}", k.Tag) + (kind == "" ? "" : "\n" + kind);
+            AutomationProperties.SetName(k, L.T("Cœur {0}", k.Tag) + (kind == "" ? "" : ", " + kind));
         }
         Get<Grid>("RuleDialog").Visibility = Visibility.Visible;
         Paint();
@@ -213,10 +213,10 @@ class RulesUi
     {
         int n = keys.Count(k => k.IsChecked == true), all = keys.Count(k => k.IsEnabled);
         Get<Button>("BtnRuleSave").IsEnabled = n > 0;
-        Get<TextBlock>("RuleNote").Text = n == 0 ? "Choisis au moins un cœur."
-            : n == all ? "Tous les cœurs disponibles : pas de réglage particulier."
-            : n + " cœurs sur " + all + ". Moins de cœurs peut ralentir l'appli.";
-        if (n == 1) Get<TextBlock>("RuleNote").Text = "1 cœur sur " + all + ". L'appli risque d'être très lente.";
+        Get<TextBlock>("RuleNote").Text = n == 0 ? L.T("Choisis au moins un cœur.")
+            : n == all ? L.T("Tous les cœurs disponibles : pas de réglage particulier.")
+            : L.T("{0} cœurs sur {1}. Moins de cœurs peut ralentir l'appli.", n, all);
+        if (n == 1) Get<TextBlock>("RuleNote").Text = L.T("1 cœur sur {0}. L'appli risque d'être très lente.", all);
     }
 
     void Save()
@@ -227,7 +227,7 @@ class RulesUi
         foreach (int c in cores) mask |= Cpu.Cores[c].Mask;
         AppRule r = new AppRule { Target = editing.Target, Name = editing.Name, Match = editing.Match, Threads = Enumerable.Range(0, 64).Where(i => (mask >> i & 1) != 0).ToList() };
         Change(editing.Target, all ? null : r);
-        toast(all ? r.Name + " utilise tous les cœurs disponibles" : r.Name + " : " + r.CoresText.ToLower() + (Config.Guard ? "" : ", dès que la protection sera active"));
+        toast(all ? L.T("{0} utilise tous les cœurs disponibles", r.Name) : L.T("{0} : {1}", r.Name, r.CoresText.ToLower()) + (Config.Guard ? "" : L.T(", dès que la protection sera active")));
         Close();
     }
 
@@ -254,7 +254,7 @@ class RulesUi
         states.Clear();
         if (Config.Rules.Count == 0)
         {
-            box.Children.Add(new TextBlock { Style = (Style)win.FindResource("Note"), Text = "Aucun pour l'instant. Fais un clic droit sur une appli, puis « Choisir les cœurs »." });
+            box.Children.Add(new TextBlock { Style = (Style)win.FindResource("Note"), Text = L.T("Aucun pour l'instant. Fais un clic droit sur une appli, puis « Choisir les cœurs ».") });
             return;
         }
         foreach (AppRule rule in Config.Rules)
@@ -264,11 +264,11 @@ class RulesUi
             DockPanel row = new DockPanel();
             StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(buttons, Dock.Right);
-            Button edit = new Button { Style = (Style)win.FindResource("Btn"), Content = "Modifier" }, remove = new Button { Style = (Style)win.FindResource("Btn"), Content = "Retirer", Margin = new Thickness(8, 0, 0, 0) };
-            AutomationProperties.SetName(edit, "Modifier " + r.Name);
-            AutomationProperties.SetName(remove, "Retirer " + r.Name);
+            Button edit = new Button { Style = (Style)win.FindResource("Btn"), Content = L.T("Modifier") }, remove = new Button { Style = (Style)win.FindResource("Btn"), Content = L.T("Retirer"), Margin = new Thickness(8, 0, 0, 0) };
+            AutomationProperties.SetName(edit, L.T("Modifier {0}", r.Name));
+            AutomationProperties.SetName(remove, L.T("Retirer {0}", r.Name));
             edit.Click += delegate { Open(r); };
-            remove.Click += delegate { Change(r.Target, null); toast(r.Name + " utilise tous les cœurs disponibles"); };
+            remove.Click += delegate { Change(r.Target, null); toast(L.T("{0} utilise tous les cœurs disponibles", r.Name)); };
             buttons.Children.Add(edit);
             buttons.Children.Add(remove);
             row.Children.Add(buttons);
