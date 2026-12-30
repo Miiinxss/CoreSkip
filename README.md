@@ -52,7 +52,7 @@ Il faut Windows 64 bits avec .NET Framework 4.6 ou plus récent, déjà présent
 
 ![L'installateur](captures/installation.png)
 
-CoreSkip s'installe pour toi seul, sans droits d'administrateur. Il se désinstalle depuis les paramètres de Windows, et tu peux garder tes réglages. L'installateur n'est pas signé : Windows peut afficher un avertissement à la première ouverture.
+CoreSkip s'installe pour toi seul, sans droits d'administrateur. Il se désinstalle depuis les paramètres de Windows, et tu peux garder tes réglages. L'installateur est fabriqué par GitHub à partir du code de ce dépôt. Il n'est pas signé : Windows peut afficher un avertissement à la première ouverture.
 
 ### Le fabriquer soi-même
 
@@ -97,5 +97,6 @@ L'appli existe en français et en anglais. Pour une autre langue, copie `langues
 | `Langue.cs`, `langues/` | Traductions |
 | `installateur/` | Installation et désinstallation |
 | `compiler.ps1` | Fabrique `CoreSkip.exe` et `CoreSkip-Setup.exe` |
+| `.github/workflows/` | Fabrique et publie l'installateur sur GitHub |
 
 Le code a été écrit avec l'aide de Claude, l'IA d'Anthropic.

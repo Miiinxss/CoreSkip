@@ -1,0 +1,34 @@
+# Fabrique l'installateur sur une machine de GitHub et le publie, pour chaque etiquette v*.
+name: Version
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler
+        shell: powershell
+        run: |
+          .\compiler.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verifier la version
+        shell: powershell
+        run: |
+          foreach ($f in 'CoreSkip.exe', 'CoreSkip-Setup.exe') {
+            $v = [Reflection.AssemblyName]::GetAssemblyName("$PWD\$f").Version
+            if ("v$($v.Major).$($v.Minor)" -ne $env:GITHUB_REF_NAME) { throw "$f est en version $v, pas $env:GITHUB_REF_NAME" }
+          }
+      - name: Publier
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $h = (Get-FileHash CoreSkip-Setup.exe -Algorithm SHA256).Hash
+          $notes = [IO.File]::ReadAllText("$PWD\NOUVEAUTES.md") + "`n`nSHA-256 de CoreSkip-Setup.exe : ``$h```n"
+          [IO.File]::WriteAllText("$PWD\notes-finales.md", $notes)
+          gh release create $env:GITHUB_REF_NAME CoreSkip-Setup.exe --title "CoreSkip $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notes-finales.md
+          exit $LASTEXITCODE
